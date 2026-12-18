@@ -1,0 +1,4 @@
+module ValeTorrent {
+    header "ValeTorrent.h"
+    export *
+}

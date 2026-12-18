@@ -1,0 +1,650 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		07D7121BA7CF2F5CC014D6BD /* Media.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6466A1FB6F1F5A4A0CA99229 /* Media.swift */; };
+		3025746A49A298488546E768 /* Matroska.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FDE17119B2FD4103E354B2 /* Matroska.swift */; };
+		40ADB1E71D8E3F70F99DB259 /* Addons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A85653C31544821FDCE4C3 /* Addons.swift */; };
+		55D614D847215CE87005986F /* Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6EBF69030A628ED8F89397 /* Discovery.swift */; };
+		65B1EC9D227B027901C0EDFA /* Stills.png in Resources */ = {isa = PBXBuildFile; fileRef = 17C13CEA9E2B516C15AABCE0 /* Stills.png */; };
+		6D9592C019628CB7549943E9 /* Preview.mov in Resources */ = {isa = PBXBuildFile; fileRef = BFD10298EEA7B459615D838C /* Preview.mov */; };
+		A0D10F1BC52A4E7795E1D302 /* AudioPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D10F1BC52A4E7795E1D301 /* AudioPlayback.swift */; };
+		D3110F1BC52A4E7795E1D302 /* ValeOpening.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3110F1BC52A4E7795E1D301 /* ValeOpening.swift */; };
+		C3110F1BC52A4E7795E1D302 /* HomeCarousel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3110F1BC52A4E7795E1D301 /* HomeCarousel.swift */; };
+		B3110F1BC52A4E7795E1D302 /* HomeFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3110F1BC52A4E7795E1D301 /* HomeFeed.swift */; };
+		BA410F1BC52A4E7795E1D302 /* PlaybackTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA410F1BC52A4E7795E1D301 /* PlaybackTuning.swift */; };
+		D4354CE1021800A6CAD7FCCF /* ProgressCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E43B101DDA40E38CE3C07F /* ProgressCloud.swift */; };
+		DDDDDDDDDDDDDDDDDDDDDD12 /* VLCKitSPM in Frameworks */ = {isa = PBXBuildFile; productRef = DDDDDDDDDDDDDDDDDDDDDD11 /* VLCKitSPM */; };
+		E76F3D34ED31030E12961850 /* Buffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5996D193AC07AD7CDB2C82CD /* Buffer.swift */; };
+		EEE3701830424EBE7FA6AB63 /* EpisodeTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08D6149F988CBF1827D5C64D /* EpisodeTiming.swift */; };
+		5E1F00000000000000000021 /* TVShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000001 /* TVShelf.swift */; };
+		5E1F00000000000000000022 /* TVShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000001 /* TVShelf.swift */; };
+		5E1F00000000000000000023 /* ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000002 /* ContentProvider.swift */; };
+		5E1F00000000000000000024 /* art0.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000005 /* art0.jpg */; };
+		5E1F00000000000000000025 /* art2.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000006 /* art2.jpg */; };
+		5E1F00000000000000000026 /* art3.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000007 /* art3.jpg */; };
+		5E1F00000000000000000027 /* ValeShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1F00000000000000000008 /* ValeShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E1F00000000000000000040 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AB9024A030D1D8780099D8CF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E1F00000000000000000030;
+			remoteInfo = ValeShelf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5E1F00000000000000000034 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E1F00000000000000000027 /* ValeShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		08D6149F988CBF1827D5C64D /* EpisodeTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeTiming.swift; sourceTree = "<group>"; };
+		17C13CEA9E2B516C15AABCE0 /* Stills.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Stills.png; sourceTree = "<group>"; };
+		58A85653C31544821FDCE4C3 /* Addons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Addons.swift; sourceTree = "<group>"; };
+		5996D193AC07AD7CDB2C82CD /* Buffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buffer.swift; sourceTree = "<group>"; };
+		5D6EBF69030A628ED8F89397 /* Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discovery.swift; sourceTree = "<group>"; };
+		6466A1FB6F1F5A4A0CA99229 /* Media.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Media.swift; sourceTree = "<group>"; };
+		92FDE17119B2FD4103E354B2 /* Matroska.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Matroska.swift; sourceTree = "<group>"; };
+		A0D10F1BC52A4E7795E1D301 /* AudioPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayback.swift; sourceTree = "<group>"; };
+		D3110F1BC52A4E7795E1D301 /* ValeOpening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValeOpening.swift; sourceTree = "<group>"; };
+		C3110F1BC52A4E7795E1D301 /* HomeCarousel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCarousel.swift; sourceTree = "<group>"; };
+		B3110F1BC52A4E7795E1D301 /* HomeFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeFeed.swift; sourceTree = "<group>"; };
+		BA410F1BC52A4E7795E1D301 /* PlaybackTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackTuning.swift; sourceTree = "<group>"; };
+		AB9024A830D1D8780099D8CF /* ValeTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ValeTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BFD10298EEA7B459615D838C /* Preview.mov */ = {isa = PBXFileReference; lastKnownFileType = video.quicktime; path = Preview.mov; sourceTree = "<group>"; };
+		D7E43B101DDA40E38CE3C07F /* ProgressCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressCloud.swift; sourceTree = "<group>"; };
+		5E1F00000000000000000001 /* TVShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVShelf.swift; sourceTree = "<group>"; };
+		5E1F00000000000000000002 /* ContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProvider.swift; sourceTree = "<group>"; };
+		5E1F00000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5E1F00000000000000000004 /* Group.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Group.entitlements; sourceTree = "<group>"; };
+		5E1F00000000000000000005 /* art0.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = art0.jpg; sourceTree = "<group>"; };
+		5E1F00000000000000000006 /* art2.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = art2.jpg; sourceTree = "<group>"; };
+		5E1F00000000000000000007 /* art3.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = art3.jpg; sourceTree = "<group>"; };
+		5E1F00000000000000000008 /* ValeShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ValeShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		AB9024AA30D1D8780099D8CF /* TV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TV;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AB9024A530D1D8780099D8CF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDDDDDDDDDDDDDDDDDDDDD12 /* VLCKitSPM in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1F00000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AB90249F30D1D8780099D8CF = {
+			isa = PBXGroup;
+			children = (
+				D18AAC96B905B4B3C839891B /* Shared with iPhone */,
+				AB9024AA30D1D8780099D8CF /* TV */,
+				5E1F00000000000000000010 /* TopShelf */,
+				AB9024A930D1D8780099D8CF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AB9024A930D1D8780099D8CF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AB9024A830D1D8780099D8CF /* ValeTV.app */,
+				5E1F00000000000000000008 /* ValeShelf.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D18AAC96B905B4B3C839891B /* Shared with iPhone */ = {
+			isa = PBXGroup;
+			children = (
+				6466A1FB6F1F5A4A0CA99229 /* Media.swift */,
+				A0D10F1BC52A4E7795E1D301 /* AudioPlayback.swift */,
+				D3110F1BC52A4E7795E1D301 /* ValeOpening.swift */,
+				C3110F1BC52A4E7795E1D301 /* HomeCarousel.swift */,
+				B3110F1BC52A4E7795E1D301 /* HomeFeed.swift */,
+				BA410F1BC52A4E7795E1D301 /* PlaybackTuning.swift */,
+				58A85653C31544821FDCE4C3 /* Addons.swift */,
+				5D6EBF69030A628ED8F89397 /* Discovery.swift */,
+				08D6149F988CBF1827D5C64D /* EpisodeTiming.swift */,
+				5996D193AC07AD7CDB2C82CD /* Buffer.swift */,
+				92FDE17119B2FD4103E354B2 /* Matroska.swift */,
+				D7E43B101DDA40E38CE3C07F /* ProgressCloud.swift */,
+				17C13CEA9E2B516C15AABCE0 /* Stills.png */,
+				BFD10298EEA7B459615D838C /* Preview.mov */,
+			);
+			name = "Shared with iPhone";
+			path = Vale;
+			sourceTree = "<group>";
+		};
+		5E1F00000000000000000010 /* TopShelf */ = {
+			isa = PBXGroup;
+			children = (
+				5E1F00000000000000000001 /* TVShelf.swift */,
+				5E1F00000000000000000002 /* ContentProvider.swift */,
+				5E1F00000000000000000003 /* Info.plist */,
+				5E1F00000000000000000004 /* Group.entitlements */,
+				5E1F00000000000000000005 /* art0.jpg */,
+				5E1F00000000000000000006 /* art2.jpg */,
+				5E1F00000000000000000007 /* art3.jpg */,
+			);
+			path = TopShelf;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AB9024A730D1D8780099D8CF /* ValeTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB9024B330D1D87A0099D8CF /* Build configuration list for PBXNativeTarget "ValeTV" */;
+			buildPhases = (
+				AB9024A430D1D8780099D8CF /* Sources */,
+				AB9024A530D1D8780099D8CF /* Frameworks */,
+				AB9024A630D1D8780099D8CF /* Resources */,
+				5E1F00000000000000000034 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5E1F00000000000000000041 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AB9024AA30D1D8780099D8CF /* TV */,
+			);
+			name = ValeTV;
+			packageProductDependencies = (
+				DDDDDDDDDDDDDDDDDDDDDD11 /* VLCKitSPM */,
+			);
+			productName = ValeTV;
+			productReference = AB9024A830D1D8780099D8CF /* ValeTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5E1F00000000000000000030 /* ValeShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1F00000000000000000050 /* Build configuration list for PBXNativeTarget "ValeShelf" */;
+			buildPhases = (
+				5E1F00000000000000000031 /* Sources */,
+				5E1F00000000000000000032 /* Frameworks */,
+				5E1F00000000000000000033 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ValeShelf;
+			productName = ValeShelf;
+			productReference = 5E1F00000000000000000008 /* ValeShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AB9024A030D1D8780099D8CF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					AB9024A730D1D8780099D8CF = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					5E1F00000000000000000030 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+				};
+			};
+			buildConfigurationList = AB9024A330D1D8780099D8CF /* Build configuration list for PBXProject "ValeTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AB90249F30D1D8780099D8CF;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				DDDDDDDDDDDDDDDDDDDDDD10 /* XCRemoteSwiftPackageReference "vlckit-spm" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AB9024A930D1D8780099D8CF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AB9024A730D1D8780099D8CF /* ValeTV */,
+				5E1F00000000000000000030 /* ValeShelf */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AB9024A630D1D8780099D8CF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D9592C019628CB7549943E9 /* Preview.mov in Resources */,
+				65B1EC9D227B027901C0EDFA /* Stills.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1F00000000000000000033 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1F00000000000000000024 /* art0.jpg in Resources */,
+				5E1F00000000000000000025 /* art2.jpg in Resources */,
+				5E1F00000000000000000026 /* art3.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AB9024A430D1D8780099D8CF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4354CE1021800A6CAD7FCCF /* ProgressCloud.swift in Sources */,
+				3025746A49A298488546E768 /* Matroska.swift in Sources */,
+				E76F3D34ED31030E12961850 /* Buffer.swift in Sources */,
+				EEE3701830424EBE7FA6AB63 /* EpisodeTiming.swift in Sources */,
+				55D614D847215CE87005986F /* Discovery.swift in Sources */,
+				40ADB1E71D8E3F70F99DB259 /* Addons.swift in Sources */,
+				07D7121BA7CF2F5CC014D6BD /* Media.swift in Sources */,
+				A0D10F1BC52A4E7795E1D302 /* AudioPlayback.swift in Sources */,
+				D3110F1BC52A4E7795E1D302 /* ValeOpening.swift in Sources */,
+				C3110F1BC52A4E7795E1D302 /* HomeCarousel.swift in Sources */,
+				B3110F1BC52A4E7795E1D302 /* HomeFeed.swift in Sources */,
+				BA410F1BC52A4E7795E1D302 /* PlaybackTuning.swift in Sources */,
+				5E1F00000000000000000021 /* TVShelf.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1F00000000000000000031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1F00000000000000000022 /* TVShelf.swift in Sources */,
+				5E1F00000000000000000023 /* ContentProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E1F00000000000000000041 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E1F00000000000000000030 /* ValeShelf */;
+			targetProxy = 5E1F00000000000000000040 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AB9024B130D1D87A0099D8CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+				VALE_GROUP = group.com.seeableapps.ValeTV;
+			};
+			name = Debug;
+		};
+		AB9024B230D1D87A0099D8CF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+				VALE_GROUP = group.com.seeableapps.ValeTV;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AB9024B430D1D87A0099D8CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/Group.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TVInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/TVEngine/$(PLATFORM_NAME)",
+				);
+				MARKETING_VERSION = 1.8.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lValeTorrent",
+					"-framework",
+					SystemConfiguration,
+					"-lxml2",
+					"-lz",
+					"-lbz2",
+					"-liconv",
+					"-framework",
+					VideoToolbox,
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CFNetwork,
+					"-framework",
+					OpenGLES,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.seeableapps.ValeTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/TVEngine/include";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		AB9024B530D1D87A0099D8CF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/Group.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TVInfo.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/TVEngine/$(PLATFORM_NAME)",
+				);
+				MARKETING_VERSION = 1.8.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lValeTorrent",
+					"-framework",
+					SystemConfiguration,
+					"-lxml2",
+					"-lz",
+					"-lbz2",
+					"-liconv",
+					"-framework",
+					VideoToolbox,
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreMedia,
+					"-framework",
+					CFNetwork,
+					"-framework",
+					OpenGLES,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.seeableapps.ValeTV;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/TVEngine/include";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		5E1F00000000000000000051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/Group.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.8.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.seeableapps.ValeTV.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		5E1F00000000000000000052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/Group.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.8.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.seeableapps.ValeTV.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AB9024A330D1D8780099D8CF /* Build configuration list for PBXProject "ValeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB9024B130D1D87A0099D8CF /* Debug */,
+				AB9024B230D1D87A0099D8CF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AB9024B330D1D87A0099D8CF /* Build configuration list for PBXNativeTarget "ValeTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB9024B430D1D87A0099D8CF /* Debug */,
+				AB9024B530D1D87A0099D8CF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E1F00000000000000000050 /* Build configuration list for PBXNativeTarget "ValeShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E1F00000000000000000051 /* Debug */,
+				5E1F00000000000000000052 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		DDDDDDDDDDDDDDDDDDDDDD10 /* XCRemoteSwiftPackageReference "vlckit-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/tylerjonesio/vlckit-spm";
+			requirement = {
+				kind = exactVersion;
+				version = 3.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		DDDDDDDDDDDDDDDDDDDDDD11 /* VLCKitSPM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DDDDDDDDDDDDDDDDDDDDDD10 /* XCRemoteSwiftPackageReference "vlckit-spm" */;
+			productName = VLCKitSPM;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = AB9024A030D1D8780099D8CF /* Project object */;
+}

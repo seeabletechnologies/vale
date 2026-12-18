@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Xcode and Swift Package Manager
+xcuserdata/
+.swiftpm/
+.build/
+build/
+DerivedData/
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+
+# Packaged apps and signing material
+*.ipa
+*.mobileprovision
+*.p12
+*.cer
