@@ -98,7 +98,7 @@ struct TVFeature: View {
             show.year, show.genres.first ?? "",
             show.sample ? "Limited Series" : show.series ? "Series" : show.runtime.or("Film"),
         ]
-        let saved = app.profile.saved.contains { $0.id == show.id }
+        let saved = app.listed(show)
         VStack(alignment: .leading, spacing: 0) {
             if let feed = recommendations {
                 RecommendationLabel(feed: feed)
@@ -180,7 +180,9 @@ struct TVHome: View {
 
     private func refreshPicks() {
         feed = app.homeSession.snapshot(revision: app.catalogued) { previous in
-            HomeFeed(shelves: app.shelves, saved: app.profile.saved, history: app.profile.history, previous: previous)
+            HomeFeed(
+                shelves: app.shelves, saved: (app.profile.saved + app.watch.shows).unique(),
+                history: app.profile.history, previous: previous)
         }
     }
     var body: some View {
@@ -199,6 +201,9 @@ struct TVHome: View {
                     TVShows(heading: "Watch Now", shows: app.samples, landscape: true)
                 }
                 TVShows(heading: "My List", shows: app.profile.saved, landscape: true)
+                ForEach(app.watch.lists) { list in
+                    TVShows(heading: list.service.listName, shows: list.items, landscape: true)
+                }
                 TVShows(heading: "More for You", shows: feed.picks, landscape: true)
                 ForEach(feed.rows) { shelf in
                     TVShows(heading: shelf.name, shows: shelf.shows)
@@ -391,12 +396,15 @@ struct TVCollection: View {
                     Button("Refresh") { Task { await app.update() } }.buttonStyle(TVPill())
                 }.padding(.horizontal, 84).focusSection()
                 TVResume().padding(.bottom, 29)
-                if app.profile.saved.isEmpty {
+                if app.profile.saved.isEmpty && app.watch.shows.isEmpty {
                     Text("Choose + My List on a title to save it here.").foregroundStyle(.white.opacity(0.83))
                         .padding(
                             .leading, 84)
                 } else {
                     TVShows(heading: "My List", shows: app.profile.saved)
+                }
+                ForEach(app.watch.lists) { list in
+                    TVShows(heading: list.service.listName, shows: list.items)
                 }
                 TVShows(
                     heading: "Recently Watched", shows: app.profile.history.map(\.entry.show).unique(),
@@ -404,6 +412,7 @@ struct TVCollection: View {
                 TVShows(heading: "Try Vale", shows: app.samples, landscape: true)
             }.padding(.top, 42).padding(.bottom, 90)
         }.modifier(TVRewind())
+            .onAppear { app.syncWatchlists() }
     }
 }
 

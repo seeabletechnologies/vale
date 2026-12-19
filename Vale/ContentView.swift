@@ -35,7 +35,14 @@ struct ContentView: View {
         }
         .onChange(of: selection) { compactTabs = false }
         .task { app.begin() }
-        .onChange(of: phase) { _, p in if p != .active { app.flush() } else { app.sync() } }
+        .onChange(of: phase) { _, p in
+            if p != .active {
+                app.flush()
+            } else {
+                app.sync()
+                app.syncWatchlists()
+            }
+        }
         .onOpenURL { app.handle($0) }
         .fullScreenCover(item: $app.playback, onDismiss: { orientation.restore() }) { play in
             Cinema(play: play).id(play.id).preferredColorScheme(.dark).tint(.white)
@@ -305,7 +312,7 @@ struct Save: View {
     let show: Show
     var small = false
     var body: some View {
-        let saved = app.prefs.saved.contains { $0.id == show.id }
+        let saved = app.listed(show)
         Button {
             app.saveShow(show)
         } label: {
@@ -443,7 +450,7 @@ struct Home: View {
 
     private func refreshPicks() {
         feed = app.homeSession.snapshot(revision: app.catalogued, filter: filter) { previous in
-            var fresh = HomeFeed(shelves: sections, saved: app.prefs.saved, history: app.prefs.history,
+            var fresh = HomeFeed(shelves: sections, saved: (app.prefs.saved + app.watch.shows).unique(), history: app.prefs.history,
                                  ratings: app.prefs.ratings, previous: previous)
             if filter.isEmpty, let last = app.prefs.history.first?.entry.show {
                 let matches = Discovery.related(to: last, in: app.titles, ratings: app.prefs.ratings,
@@ -508,6 +515,7 @@ struct Home: View {
                     if filter.isEmpty {
                         if !app.watching.isEmpty { ResumeRail() }
                         Rail(title: "My List", items: app.prefs.saved)
+                        ForEach(app.watch.lists) { Rail(title: $0.service.listName, items: $0.items) }
                         if app.watching.isEmpty && rows.isEmpty { ResumeRail() }
                     }
                     Rail(title: "More for You", items: feed.picks)

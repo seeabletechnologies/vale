@@ -247,15 +247,28 @@ struct Upcoming: View {
 struct MyList: View {
     @EnvironmentObject var app: Store
     var body: some View {
-        ScrollView { GridPosters(shows: app.prefs.saved).padding() }
-            .navigationTitle("My List")
-            .overlay {
-                if app.prefs.saved.isEmpty {
-                    ContentUnavailableView(
-                        "Your list is empty", systemImage: "bookmark",
-                        description: Text("Tap + My List on a film or series to save it here."))
+        let lists = app.watch.lists.filter { !$0.items.isEmpty }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // Name each list once a Trakt or Simkl list sits alongside the one kept in Vale.
+                if !app.prefs.saved.isEmpty && !lists.isEmpty { Text("Saved in Vale").font(.title3.bold()) }
+                GridPosters(shows: app.prefs.saved)
+                ForEach(lists) { list in
+                    Text(list.service.listName).font(.title3.bold()).padding(.top, 10)
+                    GridPosters(shows: list.items)
                 }
+            }.padding()
+        }
+        .navigationTitle("My List")
+        .refreshable { _ = await app.watch.sync(force: true) }
+        .task { app.syncWatchlists() }
+        .overlay {
+            if app.prefs.saved.isEmpty && lists.isEmpty {
+                ContentUnavailableView(
+                    "Your list is empty", systemImage: "bookmark",
+                    description: Text("Tap + My List on a film or series to save it here."))
             }
+        }
     }
 }
 struct Library: View {
@@ -307,6 +320,13 @@ struct Library: View {
                     CaptionsView()
                 } label: {
                     Label("Subtitles", systemImage: "captions.bubble")
+                }
+                if app.watch.anyAvailable {
+                    NavigationLink {
+                        WatchAccounts()
+                    } label: {
+                        Label("Trakt & Simkl", systemImage: "checklist")
+                    }
                 }
             }
             Section("My media") {

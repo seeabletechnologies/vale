@@ -10,6 +10,7 @@
 		07D7121BA7CF2F5CC014D6BD /* Media.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6466A1FB6F1F5A4A0CA99229 /* Media.swift */; };
 		3025746A49A298488546E768 /* Matroska.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92FDE17119B2FD4103E354B2 /* Matroska.swift */; };
 		40ADB1E71D8E3F70F99DB259 /* Addons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A85653C31544821FDCE4C3 /* Addons.swift */; };
+		5C7FC81CCC84F16C597BA742 /* Watchlists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E76DBEB8766F65B280C5762 /* Watchlists.swift */; };
 		55D614D847215CE87005986F /* Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6EBF69030A628ED8F89397 /* Discovery.swift */; };
 		65B1EC9D227B027901C0EDFA /* Stills.png in Resources */ = {isa = PBXBuildFile; fileRef = 17C13CEA9E2B516C15AABCE0 /* Stills.png */; };
 		6D9592C019628CB7549943E9 /* Preview.mov in Resources */ = {isa = PBXBuildFile; fileRef = BFD10298EEA7B459615D838C /* Preview.mov */; };
@@ -59,6 +60,7 @@
 		08D6149F988CBF1827D5C64D /* EpisodeTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeTiming.swift; sourceTree = "<group>"; };
 		17C13CEA9E2B516C15AABCE0 /* Stills.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Stills.png; sourceTree = "<group>"; };
 		58A85653C31544821FDCE4C3 /* Addons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Addons.swift; sourceTree = "<group>"; };
+		4E76DBEB8766F65B280C5762 /* Watchlists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watchlists.swift; sourceTree = "<group>"; };
 		5996D193AC07AD7CDB2C82CD /* Buffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buffer.swift; sourceTree = "<group>"; };
 		5D6EBF69030A628ED8F89397 /* Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discovery.swift; sourceTree = "<group>"; };
 		6466A1FB6F1F5A4A0CA99229 /* Media.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Media.swift; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				5996D193AC07AD7CDB2C82CD /* Buffer.swift */,
 				92FDE17119B2FD4103E354B2 /* Matroska.swift */,
 				D7E43B101DDA40E38CE3C07F /* ProgressCloud.swift */,
+				4E76DBEB8766F65B280C5762 /* Watchlists.swift */,
 				17C13CEA9E2B516C15AABCE0 /* Stills.png */,
 				BFD10298EEA7B459615D838C /* Preview.mov */,
 			);
@@ -282,6 +285,7 @@
 				EEE3701830424EBE7FA6AB63 /* EpisodeTiming.swift in Sources */,
 				55D614D847215CE87005986F /* Discovery.swift in Sources */,
 				40ADB1E71D8E3F70F99DB259 /* Addons.swift in Sources */,
+				5C7FC81CCC84F16C597BA742 /* Watchlists.swift in Sources */,
 				07D7121BA7CF2F5CC014D6BD /* Media.swift in Sources */,
 				A0D10F1BC52A4E7795E1D302 /* AudioPlayback.swift in Sources */,
 				D3110F1BC52A4E7795E1D302 /* ValeOpening.swift in Sources */,

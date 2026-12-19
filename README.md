@@ -72,6 +72,7 @@ You need Xcode 26 or later. Swift Package Manager fetches the dependencies the f
 1. Open the project, choose the **Vale** or **ValeTV** scheme and a simulator, and press Command-R.
 2. To run on your own device, set your team and a unique bundle identifier in Signing & Capabilities.
 3. Run `./Tests/check.sh` for the standalone checks. They make no network requests.
+4. Trakt and Simkl watchlists stay hidden until you add your own client IDs to `WatchKeys` in `Vale/Watchlists.swift`. The comment there explains how to register each app.
 
 The Apple TV streaming library is included prebuilt in `TVEngine`. To rebuild it from the upstream libtorrent and Boost sources, run `python3 TVEngine/build.py`.
 

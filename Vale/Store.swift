@@ -118,9 +118,17 @@ enum Disk {
     private let writer = DispatchQueue(label: "vale.persistence", qos: .utility)
     let network = NWPathMonitor()
     lazy var transfers = Transfers(owner: self)
+    // Trakt and Simkl watchlists. A change to them redraws every view that watches the store.
+    let watch = Watchlists(owner: "phone")
+    private var watchRelay: AnyCancellable?
+    init() {
+        watchRelay = watch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
     private var started = false
     private var generation = 0
-    var titles: [Show] { (prefs.imports + shelves.flatMap(\.shows) + Show.samples + prefs.saved).unique() }
+    var titles: [Show] {
+        (prefs.imports + shelves.flatMap(\.shows) + Show.samples + prefs.saved + watch.shows).unique()
+    }
     var seenTitles: Set<String> {
         Set(prefs.history.filter { $0.fraction >= 0.96 }.map { $0.entry.show.id })
     }
@@ -166,6 +174,7 @@ enum Disk {
         network.start(queue: DispatchQueue(label: "vale.network"))
         transfers.restore()
         sync()
+        syncWatchlists()
     }
     func flush() {
         save?.cancel()
@@ -204,12 +213,20 @@ enum Disk {
         history.insert(History(entry: entry, elapsed: time, length: total), at: 0)
         prefs.history = Array(history.prefix(100))
     }
+    // My List also covers the connected Trakt and Simkl watchlists, so a title is listed if any of them has it.
+    func listed(_ s: Show) -> Bool { prefs.saved.contains { $0.id == s.id } || watch.contains(s) }
     func saveShow(_ s: Show) {
-        if prefs.saved.contains(where: { $0.id == s.id }) {
+        if listed(s) {
             prefs.saved.removeAll { $0.id == s.id }
+            Task { if let problem = await watch.remove(s) { message = problem } }
         } else {
             prefs.saved.insert(s, at: 0)
+            Task { if let problem = await watch.add(s) { message = problem } }
         }
+    }
+    /// Checks the watchlists when the app opens or a list appears. Pull to refresh forces a check.
+    func syncWatchlists(force: Bool = false) {
+        Task { if let problem = await watch.sync(force: force) { message = problem } }
     }
     func downloaded(_ e: Entry) -> Download? { prefs.downloads.first { $0.id == e.id && $0.ready } }
     func play(_ e: Entry, _ source: Stream? = nil, prepared: PreparedStream? = nil) {

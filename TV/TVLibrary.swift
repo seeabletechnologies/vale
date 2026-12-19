@@ -29,12 +29,16 @@ import TVServices
     weak var player: TVPlayer?
     private let vault: TVVault?
     var preview: Bool { vault == nil }
+    // Trakt and Simkl watchlists of the open profile. A change to them redraws the views.
+    let watch: Watchlists
+    private var watchRelay: AnyCancellable?
 
     init(preview: Bool = false) {
         guard !preview else {
             vault = nil
             roster = TVRoster()
             profile = TVProfile()
+            watch = .preview
             return
         }
         let vault = TVVault(store: .standard)
@@ -42,9 +46,12 @@ import TVServices
         self.vault = vault
         self.roster = roster
         profile = vault.load(roster.current, shared: roster.shared)
+        watch = Watchlists(owner: Self.owner(roster.current.id), allowed: !roster.current.kids)
         // Show the profile screen once after installing or updating, so people find it.
         choosing = isNew || roster.asks
+        watchRelay = watch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
+    static func owner(_ id: String) -> String { "tv." + id }
     var member: TVMember { roster.current }
     var kids: Bool { member.kids }
 
@@ -113,7 +120,9 @@ import TVServices
         settings = false
         path = []
         canReturn = true
+        watch.open(owner: Self.owner(member.id), allowed: !member.kids)
         sync()
+        syncWatchlists()
         if stale { Task { await update() } }
     }
     func reveal() { choosing = false }
@@ -126,7 +135,10 @@ import TVServices
                 canReturn = false
             }
             left = nil
-            if !choosing { sync() }
+            if !choosing {
+                sync()
+                syncWatchlists()
+            }
         } else {
             if left == nil { left = Date() }
             persist()
@@ -171,6 +183,7 @@ import TVServices
         if wasOpen { syncTask?.cancel() }
         guard roster.remove(id) else { return }
         vault?.delete(id)
+        if !preview { Watchlists.forget(owner: Self.owner(id)) }
         if wasOpen {
             profile = vault?.load(member, shared: roster.shared) ?? TVProfile()
             homeSession = HomeSession()
@@ -178,6 +191,7 @@ import TVServices
             shelves = []
             tab = .home
             canReturn = false
+            watch.open(owner: Self.owner(member.id), allowed: !member.kids)
             Task { await update() }
         } else {
             persist()
@@ -187,7 +201,7 @@ import TVServices
     // MARK: Catalogues
 
     var samples: [Show] { kids ? [TVKids.sample] : Show.samples }
-    var titles: [Show] { (shelves.flatMap(\.shows) + profile.saved + samples).unique() }
+    var titles: [Show] { (shelves.flatMap(\.shows) + profile.saved + watch.shows + samples).unique() }
     var feature: Show {
         let shows = shelves.first?.shows ?? []
         if kids { return shows.first { $0.backdrop != nil } ?? shows.first ?? TVKids.sample }
@@ -235,12 +249,21 @@ import TVServices
             }
         }
     }
+    // My List also covers the connected Trakt and Simkl watchlists, so a title is listed if any of them has it.
+    func listed(_ show: Show) -> Bool { profile.saved.contains { $0.id == show.id } || watch.contains(show) }
     func toggle(_ show: Show) {
-        if profile.saved.contains(where: { $0.id == show.id }) {
+        if listed(show) {
             profile.saved.removeAll { $0.id == show.id }
+            Task { if let problem = await watch.remove(show) { notice = problem } }
         } else {
             profile.saved.insert(TVProfile.bookmark(show), at: 0)
+            Task { if let problem = await watch.add(show) { notice = problem } }
         }
+    }
+    /// Checks the watchlists when Vale opens, a profile opens or a list appears. Never on a timer.
+    func syncWatchlists(force: Bool = false) {
+        guard !preview else { return }
+        Task { if let problem = await watch.sync(force: force) { notice = problem } }
     }
     func play(_ entry: Entry, _ stream: Stream? = nil) {
         playback = TVRequest(entry: entry, source: stream)

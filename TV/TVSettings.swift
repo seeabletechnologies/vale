@@ -239,6 +239,18 @@ struct TVSettings: View {
                     Image(systemName: "chevron.right")
                 }
             }.buttonStyle(TVRowStyle()).focusEffectDisabled()
+            if !app.kids && app.watch.anyAvailable {
+                NavigationLink {
+                    TVAccounts().environmentObject(app)
+                } label: {
+                    HStack {
+                        Text("Trakt & Simkl")
+                        Spacer()
+                        Text(app.watch.lists.map(\.service.name).joined(separator: ", ").or("Not connected"))
+                        Image(systemName: "chevron.right")
+                    }
+                }.buttonStyle(TVRowStyle()).focusEffectDisabled()
+            }
             if ProgressCloud.configured && app.member.id == TVRoster.mainID {
                 toggle("Sync watch history with iCloud", $app.profile.sync)
                     .onChange(of: app.profile.sync) { app.sync() }

@@ -1,0 +1,772 @@
+import Combine
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import Foundation
+import Security
+
+// Trakt and Simkl watchlists, shared by the iPhone and Apple TV apps.
+//
+// Both services sign in with a device code: Vale shows a short code, the person approves it on
+// their phone or computer, and Vale receives a token. Tokens live in the Keychain. The fetched
+// lists are only a cache, so they can be rebuilt at any time.
+
+// MARK: Keys
+
+/// Public client IDs from each service's developer page. They identify the app and are not
+/// secrets, so they can be committed. Leave one empty to hide that service.
+/// - Trakt: create an app at trakt.tv/oauth/applications with the redirect URI below.
+/// - Simkl: Settings → Developer → new app of the type "Mobile, desktop & browser apps".
+enum WatchKeys {
+    static let trakt = ""
+    static let simkl = ""
+    static let redirect = "urn:ietf:wg:oauth:2.0:oob"
+    static var all: [WatchService: String] { [.trakt: trakt, .simkl: simkl] }
+}
+
+enum WatchService: String, Codable, CaseIterable, Identifiable {
+    case trakt, simkl
+    var id: String { rawValue }
+    var name: String { self == .trakt ? "Trakt" : "Simkl" }
+    var listName: String { self == .trakt ? "Trakt Watchlist" : "Simkl Plan to Watch" }
+    var site: String { self == .trakt ? "trakt.tv" : "simkl.com" }
+}
+
+struct WatchToken: Codable, Equatable {
+    var access: String
+    var refresh: String
+    var expires: Date
+    // Renew a day early so a token never runs out in the middle of a session.
+    var stale: Bool { expires.timeIntervalSinceNow < 86_400 }
+}
+
+struct DeviceCode: Equatable {
+    var device: String
+    var user: String
+    var page: String
+    // Opens the approval page with the code already filled in, where the service supports it.
+    var direct: String
+    var interval: Double
+    var expires: Date
+}
+
+struct WatchList: Codable, Equatable, Identifiable {
+    var service: WatchService
+    var user = ""
+    var items: [Show] = []
+    var stamps: [String: String] = [:]
+    var checked: Date?
+    var id: String { service.rawValue }
+    func contains(_ id: String) -> Bool { items.contains { $0.id == id } }
+    // Keep cached entries small. Full details load when a title opens.
+    static func entry(_ show: Show) -> Show {
+        Show(
+            id: show.id, name: show.name, type: show.type, poster: show.poster, background: show.background,
+            logo: show.logo, year: show.year)
+    }
+}
+
+/// The token no longer works and could not be renewed: the person has to sign in again.
+struct WatchSignedOut: LocalizedError {
+    let service: WatchService
+    var errorDescription: String? {
+        "Your \(service.name) sign-in has expired. Connect \(service.name) again in Settings."
+    }
+}
+
+enum WatchPoll: Equatable {
+    case pending, slower, done(WatchToken)
+}
+
+// MARK: Transport and storage
+
+protocol WatchTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+struct WatchHTTP: WatchTransport {
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, reply) = try await Self.session.data(for: request)
+        guard let http = reply as? HTTPURLResponse else { throw Problem("No response from the server.") }
+        return (data, http)
+    }
+}
+
+protocol TokenVault {
+    func read(_ key: String) -> WatchToken?
+    func write(_ token: WatchToken?, _ key: String)
+}
+
+struct KeychainVault: TokenVault {
+    var service = "com.seeableapps.vale.watchlists"
+    private func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
+    }
+    func read(_ key: String) -> WatchToken? {
+        var q = query(key)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+            return nil
+        }
+        return try? JSONDecoder().decode(WatchToken.self, from: data)
+    }
+    func write(_ token: WatchToken?, _ key: String) {
+        SecItemDelete(query(key) as CFDictionary)
+        guard let token, let data = try? JSONEncoder().encode(token) else { return }
+        var q = query(key)
+        q[kSecValueData as String] = data
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+}
+
+final class MemoryVault: TokenVault {
+    private var tokens = [String: WatchToken]()
+    func read(_ key: String) -> WatchToken? { tokens[key] }
+    func write(_ token: WatchToken?, _ key: String) { tokens[key] = token }
+}
+
+// MARK: Client
+
+/// One service's API. Every call is a single request, so the caller decides when to sync.
+struct WatchClient {
+    let service: WatchService
+    let clientID: String
+    var transport: WatchTransport = WatchHTTP()
+    var version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+
+    private var api: String { service == .trakt ? "https://api.trakt.tv" : "https://api.simkl.com" }
+    private var auth: String { service == .trakt ? "https://auth.trakt.tv" : "https://api.simkl.com" }
+
+    func request(
+        _ base: String, _ path: String, method: String = "GET", token: String? = nil, json: Any? = nil,
+        form: [String: String]? = nil, query: [URLQueryItem] = []
+    ) throws -> URLRequest {
+        guard var parts = URLComponents(string: base + path) else { throw Problem("Invalid address.") }
+        var items = query
+        // Simkl asks every request to name the app.
+        if service == .simkl {
+            items += [
+                .init(name: "client_id", value: clientID), .init(name: "app-name", value: "vale"),
+                .init(name: "app-version", value: version),
+            ]
+        }
+        if !items.isEmpty { parts.queryItems = items }
+        guard let url = parts.url else { throw Problem("Invalid address.") }
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        r.httpMethod = method
+        r.setValue("Vale/\(version)", forHTTPHeaderField: "User-Agent")
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        if service == .trakt {
+            r.setValue(clientID, forHTTPHeaderField: "trakt-api-key")
+            r.setValue("2", forHTTPHeaderField: "trakt-api-version")
+        } else {
+            r.setValue(clientID, forHTTPHeaderField: "simkl-api-key")
+        }
+        if let token { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        if let json {
+            r.httpBody = try JSONSerialization.data(withJSONObject: json)
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        } else if let form {
+            var encoded = URLComponents()
+            encoded.queryItems = form.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            // URLComponents leaves + alone inside values, but a form body reads it as a space.
+            let text = (encoded.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+            r.httpBody = Data(text.utf8)
+            r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        }
+        return r
+    }
+
+    private func call(_ r: URLRequest) async throws -> (body: Any?, reply: HTTPURLResponse) {
+        let (data, reply) = try await transport.send(r)
+        return (data.isEmpty ? nil : try? JSONSerialization.jsonObject(with: data), reply)
+    }
+
+    /// Sends a signed-in API request and turns common failures into messages.
+    private func signed(
+        _ path: String, method: String = "GET", token: WatchToken, json: Any? = nil, query: [URLQueryItem] = []
+    ) async throws -> (body: Any?, reply: HTTPURLResponse) {
+        let answer = try await call(request(api, path, method: method, token: token.access, json: json, query: query))
+        switch answer.reply.statusCode {
+        case 200..<300: return answer
+        case 401: throw WatchSignedOut(service: service)
+        case 403:
+            throw Problem("\(service.name) didn’t allow this. Disconnect \(service.name) in Settings and connect again.")
+        case 420:
+            throw Problem("Your Trakt watchlist is full. Remove some titles on trakt.tv, then try again.")
+        case 429: throw Problem("\(service.name) is busy. Try again in a minute.")
+        default: throw Problem("\(service.name) did not respond (\(answer.reply.statusCode)). Try again later.")
+        }
+    }
+
+    // MARK: Sign in
+
+    func start() async throws -> DeviceCode {
+        let r =
+            service == .trakt
+            ? try request(auth, "/oauth/device/code", method: "POST", json: ["client_id": clientID])
+            : try request(
+                auth, "/oauth2/device", method: "POST",
+                form: ["client_id": clientID, "scope": "media:read media:write"])
+        let (body, reply) = try await call(r)
+        let o = body as? JSON ?? [:]
+        let page = o.str("verification_url").or(o.str("verification_uri"))
+        guard reply.statusCode == 200, !o.str("device_code").isEmpty, !o.str("user_code").isEmpty, page.web != nil
+        else {
+            throw Problem(
+                [401, 403].contains(reply.statusCode)
+                    ? "\(service.name) didn’t accept this copy of Vale. Check the client ID."
+                    : "Couldn’t reach \(service.name). Check your connection and try again.")
+        }
+        let interval = (o["interval"] as? NSNumber)?.doubleValue ?? 5
+        let life = (o["expires_in"] as? NSNumber)?.doubleValue ?? 600
+        let direct = o.str("verification_uri_complete")
+        return DeviceCode(
+            device: o.str("device_code"), user: o.str("user_code"), page: page,
+            direct: direct.web != nil ? direct : page, interval: max(interval, 1),
+            expires: Date().addingTimeInterval(life))
+    }
+
+    func poll(_ code: DeviceCode) async throws -> WatchPoll {
+        let r =
+            service == .trakt
+            ? try request(
+                auth, "/oauth/device/token", method: "POST", json: ["code": code.device, "client_id": clientID])
+            : try request(
+                auth, "/oauth2/token", method: "POST",
+                form: [
+                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code", "client_id": clientID,
+                    "device_code": code.device,
+                ])
+        let (body, reply) = try await call(r)
+        if reply.statusCode == 200, let token = Self.token(body) { return .done(token) }
+        let error = (body as? JSON)?.str("error") ?? ""
+        switch (reply.statusCode, error) {
+        case (429, _), (_, "slow_down"): return .slower
+        case (400, "expired_token"), (410, _): throw Problem("The code has expired. Try again.")
+        case (418, _), (_, "access_denied"): throw Problem("The request was declined on \(service.site).")
+        case (404, _), (409, _): throw Problem("This code can’t be used again. Try again for a new code.")
+        case (400, _): return .pending
+        case (401, _): throw Problem("\(service.name) didn’t accept this copy of Vale. Check the client ID.")
+        default: throw Problem("\(service.name) did not respond (\(reply.statusCode)).")
+        }
+    }
+
+    static func token(_ body: Any?, keeping old: String = "") -> WatchToken? {
+        guard let o = body as? JSON, !o.str("access_token").isEmpty else { return nil }
+        // Count from this device's clock, less an hour, in case it runs ahead of the server's.
+        let life = (o["expires_in"] as? NSNumber)?.doubleValue ?? 86_400
+        return WatchToken(
+            access: o.str("access_token"), refresh: o.str("refresh_token").or(old),
+            expires: Date().addingTimeInterval(max(life - 3600, 600)))
+    }
+
+    /// Trakt refresh tokens work once, so always keep the pair this returns.
+    func refresh(_ token: WatchToken) async throws -> WatchToken {
+        guard !token.refresh.isEmpty else { throw WatchSignedOut(service: service) }
+        let r =
+            service == .trakt
+            ? try request(
+                auth, "/oauth/token", method: "POST",
+                json: [
+                    "refresh_token": token.refresh, "client_id": clientID, "redirect_uri": WatchKeys.redirect,
+                    "grant_type": "refresh_token",
+                ])
+            : try request(
+                auth, "/oauth2/token", method: "POST",
+                form: ["grant_type": "refresh_token", "client_id": clientID, "refresh_token": token.refresh])
+        let (body, reply) = try await call(r)
+        if reply.statusCode == 200, let fresh = Self.token(body, keeping: token.refresh) { return fresh }
+        if [400, 401, 403].contains(reply.statusCode) { throw WatchSignedOut(service: service) }
+        throw Problem("Couldn’t reach \(service.name). Try again later.")
+    }
+
+    func revoke(_ token: WatchToken) async {
+        let r =
+            service == .trakt
+            ? try? request(auth, "/oauth/revoke", method: "POST", json: ["token": token.access, "client_id": clientID])
+            : try? request(auth, "/oauth2/revoke", method: "POST", form: ["token": token.refresh.or(token.access)])
+        if let r { _ = try? await call(r) }
+    }
+
+    func username(_ token: WatchToken) async -> String {
+        guard let answer = try? await signed("/users/settings", token: token) else { return "" }
+        let user = (answer.body as? JSON)?.obj("user") ?? [:]
+        return service == .trakt ? user.str("username").or(user.str("name")) : user.str("name")
+    }
+
+    // MARK: Lists
+
+    /// Small timestamps that say whether the watchlist changed since the last check.
+    func activity(_ token: WatchToken) async throws -> [String: String] {
+        let answer = try await signed(service == .trakt ? "/sync/last_activities" : "/sync/activities", token: token)
+        guard let o = answer.body as? JSON else { throw Problem("\(service.name) sent an unexpected reply.") }
+        var stamps = [String: String]()
+        if service == .trakt {
+            for type in ["movies", "shows"] { stamps[type] = o.obj(type).str("watchlisted_at") }
+        } else {
+            stamps["all"] = o.str("all")
+            for type in Self.simklTypes {
+                for bucket in Self.simklBuckets + ["removed_from_list"] {
+                    stamps[type + "." + bucket] = o.obj(type).str(bucket)
+                }
+            }
+        }
+        return stamps
+    }
+    static let simklTypes = ["tv_shows", "anime", "movies"]
+    static let simklBuckets = ["plantowatch", "watching", "completed", "hold", "dropped"]
+
+    /// Brings a list up to date. Simkl asks apps to fetch only what changed, so a list that
+    /// has been fetched before is updated from a delta.
+    func update(_ old: WatchList, token: WatchToken) async throws -> WatchList {
+        let stamps = try await activity(token)
+        var list = old
+        let since = old.stamps["all"] ?? ""
+        if service == .trakt {
+            if old.checked == nil || stamps != old.stamps { list.items = try await traktList(token) }
+        } else if old.checked == nil || since.isEmpty {
+            list.items = try await simklFull(token)
+        } else if stamps["all"] != since {
+            func moved(_ buckets: [String]) -> Bool {
+                Self.simklTypes.contains { t in buckets.contains { stamps[t + "." + $0] != old.stamps[t + "." + $0] } }
+            }
+            if moved(Self.simklBuckets) { list.items = try await simklDelta(list.items, since: since, token: token) }
+            if moved(["removed_from_list"]) {
+                let keep = try await simklIDs(token)
+                list.items.removeAll { !keep.contains($0.id) }
+            }
+        }
+        // Keep the new timestamps only once every fetch has worked.
+        list.stamps = stamps
+        list.checked = Date()
+        return list
+    }
+
+    private func traktList(_ token: WatchToken) async throws -> [Show] {
+        var found = [(added: String, show: Show)]()
+        for type in ["movies", "shows"] {
+            var page = 1, pages = 1
+            // Ten pages of a hundred is more than any watchlist Trakt allows.
+            while page <= min(pages, 10) {
+                let answer = try await signed(
+                    "/sync/watchlist/\(type)/added/desc", token: token,
+                    query: [.init(name: "page", value: String(page)), .init(name: "limit", value: "100")])
+                pages = Int(answer.reply.value(forHTTPHeaderField: "X-Pagination-Page-Count") ?? "") ?? 1
+                for row in answer.body as? [JSON] ?? [] {
+                    let item = row.obj(type == "movies" ? "movie" : "show")
+                    guard let show = Self.listed(item, type: type == "movies" ? "movie" : "series") else { continue }
+                    found.append((row.str("listed_at"), show))
+                }
+                page += 1
+            }
+        }
+        // ISO 8601 times in UTC sort as text. Newest first, as on trakt.tv.
+        return found.sorted { $0.added > $1.added }.map(\.show).unique()
+    }
+
+    private func simklRows(_ body: Any?) -> [(status: String, added: String, show: Show)] {
+        guard let o = body as? JSON else { return [] }
+        var rows = [(status: String, added: String, show: Show)]()
+        for (group, kind) in [("movies", "movie"), ("shows", "show"), ("anime", "show")] {
+            for row in o.rows(group) {
+                let film = group == "movies" || row.str("anime_type") == "movie"
+                guard let show = Self.listed(row.obj(kind), type: film ? "movie" : "series") else { continue }
+                rows.append((row.str("status"), row.str("added_to_watchlist_at"), show))
+            }
+        }
+        return rows
+    }
+
+    private func simklFull(_ token: WatchToken) async throws -> [Show] {
+        let answer = try await signed("/sync/all-items/all/plantowatch", token: token)
+        return simklRows(answer.body).sorted { $0.added > $1.added }.map(\.show).unique()
+    }
+
+    private func simklDelta(_ items: [Show], since: String, token: WatchToken) async throws -> [Show] {
+        let answer = try await signed("/sync/all-items", token: token, query: [.init(name: "date_from", value: since)])
+        var items = items
+        for row in simklRows(answer.body) {
+            items.removeAll { $0.id == row.show.id }
+            if row.status == "plantowatch" { items.insert(row.show, at: 0) }
+        }
+        return items
+    }
+
+    private func simklIDs(_ token: WatchToken) async throws -> Set<String> {
+        let answer = try await signed(
+            "/sync/all-items/all/plantowatch", token: token, query: [.init(name: "extended", value: "ids_only")])
+        let o = answer.body as? JSON ?? [:]
+        return Set(
+            ["movies", "shows", "anime"].flatMap { group in
+                o.rows(group).map { row in row.obj(group == "movies" ? "movie" : "show").obj("ids").str("imdb") }
+            })
+    }
+
+    /// Vale identifies titles by IMDb ID, so titles without one are left out.
+    static func listed(_ o: JSON, type: String) -> Show? {
+        let imdb = o.obj("ids").str("imdb").clean
+        guard imdb.range(of: "^tt[0-9]{5,10}$", options: .regularExpression) != nil else { return nil }
+        return Show(
+            id: imdb, name: o.str("title").or(imdb), type: type,
+            poster: "https://images.metahub.space/poster/medium/\(imdb)/img",
+            background: "https://images.metahub.space/background/medium/\(imdb)/img", year: o.str("year"))
+    }
+
+    private func payload(_ show: Show, plan: Bool) -> JSON {
+        var entry: JSON = ["ids": ["imdb": show.id]]
+        if plan { entry["to"] = "plantowatch" }
+        return [show.series ? "shows" : "movies": [entry]]
+    }
+
+    func add(_ show: Show, token: WatchToken) async throws {
+        let answer = try await signed(
+            service == .trakt ? "/sync/watchlist" : "/sync/add-to-list", method: "POST", token: token,
+            json: payload(show, plan: service == .simkl))
+        // Both services list the titles they could not match.
+        let missing = (answer.body as? JSON)?.obj("not_found") ?? [:]
+        if missing.values.contains(where: { ($0 as? [Any])?.isEmpty == false }) {
+            throw Problem("\(service.name) doesn’t know “\(show.name)”.")
+        }
+    }
+
+    /// Simkl has no separate watchlist: removing a title takes it out of the library. Only call this
+    /// for titles that are in Plan to Watch.
+    func remove(_ show: Show, token: WatchToken) async throws {
+        _ = try await signed(
+            service == .trakt ? "/sync/watchlist/remove" : "/sync/history/remove", method: "POST", token: token,
+            json: payload(show, plan: false))
+    }
+}
+
+// MARK: Lists for the open profile
+
+@MainActor final class Watchlists: ObservableObject {
+    @Published private(set) var lists: [WatchList] = []
+    private(set) var owner: String
+    private(set) var allowed = true
+    private let vault: TokenVault
+    private let transport: WatchTransport
+    private let ids: [WatchService: String]
+    private let folder: URL?
+    private var refreshing = [String: Task<WatchToken, Error>]()
+    private var syncing: Task<String?, Never>?
+    private var checked: Date?
+
+    init(
+        owner: String, allowed: Bool = true, vault: TokenVault = KeychainVault(),
+        transport: WatchTransport = WatchHTTP(), ids: [WatchService: String] = WatchKeys.all,
+        folder: URL? = Watchlists.cacheFolder
+    ) {
+        self.owner = owner
+        self.allowed = allowed
+        self.vault = vault
+        self.transport = transport
+        self.ids = ids
+        self.folder = folder
+        load()
+    }
+    static var preview: Watchlists { Watchlists(owner: "preview", vault: MemoryVault(), folder: nil) }
+    nonisolated static var cacheFolder: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Watchlists", isDirectory: true)
+    }
+    nonisolated static func file(_ owner: String, in folder: URL?) -> URL? {
+        let name = String(
+            owner.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "." || $0 == "-" })
+        return folder?.appendingPathComponent(name + ".json")
+    }
+    nonisolated static func slot(_ service: WatchService, _ owner: String) -> String { service.rawValue + "." + owner }
+
+    func available(_ service: WatchService) -> Bool { !(ids[service] ?? "").isEmpty }
+    var anyAvailable: Bool { WatchService.allCases.contains(where: available) }
+    func list(_ service: WatchService) -> WatchList? { lists.first { $0.service == service } }
+    func contains(_ show: Show) -> Bool { lists.contains { $0.contains(show.id) } }
+    var shows: [Show] { lists.flatMap(\.items).unique() }
+    func client(_ service: WatchService) -> WatchClient {
+        WatchClient(service: service, clientID: ids[service] ?? "", transport: transport)
+    }
+
+    /// Switches to another person's lists. A service counts as connected while its token exists.
+    func open(owner: String, allowed: Bool) {
+        guard owner != self.owner || allowed != self.allowed else { return }
+        syncing?.cancel()
+        syncing = nil
+        checked = nil
+        self.owner = owner
+        self.allowed = allowed
+        load()
+    }
+
+    private func load() {
+        guard allowed else {
+            lists = []
+            return
+        }
+        let cached =
+            Self.file(owner, in: folder).flatMap { try? Data(contentsOf: $0) }.flatMap {
+                try? JSONDecoder().decode([WatchList].self, from: $0)
+            } ?? []
+        lists = WatchService.allCases.compactMap { service in
+            guard available(service), vault.read(Self.slot(service, owner)) != nil else { return nil }
+            return cached.first { $0.service == service } ?? WatchList(service: service)
+        }
+    }
+
+    private func save() {
+        guard let url = Self.file(owner, in: folder) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(lists).write(to: url, options: .atomic)
+    }
+
+    // Ignores results that arrive after a profile switch or a disconnect.
+    private func replace(_ list: WatchList, owner: String) {
+        guard owner == self.owner, let i = lists.firstIndex(where: { $0.service == list.service }), lists[i] != list
+        else { return }
+        lists[i] = list
+        save()
+    }
+
+    /// A deleted TV profile takes its sign-ins with it.
+    static func forget(owner: String, vault: TokenVault = KeychainVault(), folder: URL? = cacheFolder) {
+        for service in WatchService.allCases { vault.write(nil, slot(service, owner)) }
+        if let url = file(owner, in: folder) { try? FileManager.default.removeItem(at: url) }
+    }
+
+    // MARK: Tokens
+
+    private func token(_ service: WatchService, owner: String, renew: Bool = false) async throws -> WatchToken {
+        let slot = Self.slot(service, owner)
+        guard let current = vault.read(slot) else { throw WatchSignedOut(service: service) }
+        if !renew && !current.stale { return current }
+        // Two renewals at once would spend Trakt's single-use refresh token twice.
+        if let running = refreshing[slot] { return try await running.value }
+        let client = client(service)
+        let task = Task { try await client.refresh(current) }
+        refreshing[slot] = task
+        defer { refreshing[slot] = nil }
+        do {
+            let fresh = try await task.value
+            vault.write(fresh, slot)
+            return fresh
+        } catch let error as WatchSignedOut {
+            drop(service, owner: owner)
+            throw error
+        }
+    }
+
+    /// Runs a request, renewing the token once if the service says it has stopped working.
+    private func authorised<T>(
+        _ service: WatchService, owner: String, _ work: (WatchToken) async throws -> T
+    ) async throws -> T {
+        do {
+            return try await work(token(service, owner: owner))
+        } catch is WatchSignedOut {
+            let fresh = try await token(service, owner: owner, renew: true)
+            do {
+                return try await work(fresh)
+            } catch let error as WatchSignedOut {
+                drop(service, owner: owner)
+                throw error
+            }
+        }
+    }
+
+    private func drop(_ service: WatchService, owner: String) {
+        vault.write(nil, Self.slot(service, owner))
+        guard owner == self.owner else { return }
+        lists.removeAll { $0.service == service }
+        save()
+    }
+
+    // MARK: Connect
+
+    /// Stores a new sign-in and fetches the list. Returns the account name.
+    func connect(_ service: WatchService, token: WatchToken) async -> String {
+        let owner = self.owner
+        vault.write(token, Self.slot(service, owner))
+        let name = await client(service).username(token)
+        guard owner == self.owner, allowed else { return name }
+        lists.removeAll { $0.service == service }
+        lists.append(WatchList(service: service, user: name))
+        lists.sort { a, b in
+            WatchService.allCases.firstIndex(of: a.service)! < WatchService.allCases.firstIndex(of: b.service)!
+        }
+        save()
+        // A check already under way started before this list existed.
+        if let running = syncing { _ = await running.value }
+        _ = await sync(force: true)
+        return name
+    }
+
+    func disconnect(_ service: WatchService) {
+        if let token = vault.read(Self.slot(service, owner)) {
+            let client = client(service)
+            Task { await client.revoke(token) }
+        }
+        drop(service, owner: owner)
+    }
+
+    // MARK: Sync
+
+    /// Checks each connected list. Runs when the app opens or a list is shown, never on a timer.
+    /// Returns a message worth showing: a lapsed sign-in always, other failures only when forced.
+    func sync(force: Bool = false) async -> String? {
+        if let syncing { return await syncing.value }
+        guard !lists.isEmpty else { return nil }
+        if !force, let checked, Date().timeIntervalSince(checked) < 60 { return nil }
+        let owner = self.owner
+        let task = Task { () -> String? in
+            var problem: String?
+            for list in lists {
+                do {
+                    let client = client(list.service)
+                    var fresh = try await authorised(list.service, owner: owner) { try await client.update(list, token: $0) }
+                    if fresh.user.isEmpty, let token = vault.read(Self.slot(list.service, owner)) {
+                        fresh.user = await client.username(token)
+                    }
+                    replace(fresh, owner: owner)
+                } catch let error as WatchSignedOut {
+                    problem = error.localizedDescription
+                } catch {
+                    if force && problem == nil && !Task.isCancelled { problem = error.localizedDescription }
+                }
+            }
+            // Clear this before anyone waiting on the result resumes.
+            if owner == self.owner {
+                syncing = nil
+                checked = Date()
+            }
+            return problem
+        }
+        syncing = task
+        return await task.value
+    }
+
+    /// Adds a title to every connected list. Titles without an IMDb ID stay in Vale only.
+    func add(_ show: Show) async -> String? {
+        guard show.id.hasPrefix("tt") else { return nil }
+        let owner = self.owner
+        var problem: String?
+        for list in lists where !list.contains(show.id) {
+            do {
+                let client = client(list.service)
+                try await authorised(list.service, owner: owner) { try await client.add(show, token: $0) }
+                guard owner == self.owner, var current = self.list(list.service), !current.contains(show.id) else {
+                    continue
+                }
+                current.items.insert(WatchList.entry(show), at: 0)
+                replace(current, owner: owner)
+            } catch {
+                problem = problem ?? "Couldn’t add to \(list.service.listName). " + error.localizedDescription
+            }
+        }
+        return problem
+    }
+
+    /// Removes a title from the lists that hold it.
+    func remove(_ show: Show) async -> String? {
+        let owner = self.owner
+        var problem: String?
+        for list in lists where list.contains(show.id) {
+            do {
+                let client = client(list.service)
+                try await authorised(list.service, owner: owner) { try await client.remove(show, token: $0) }
+                guard owner == self.owner, var current = self.list(list.service) else { continue }
+                current.items.removeAll { $0.id == show.id }
+                replace(current, owner: owner)
+            } catch {
+                problem = problem ?? "Couldn’t remove from \(list.service.listName). " + error.localizedDescription
+            }
+        }
+        return problem
+    }
+}
+
+// MARK: Sign-in flow
+
+/// Gets a code, waits for the person to approve it and stores the token.
+@MainActor final class WatchLink: ObservableObject {
+    enum Stage: Equatable {
+        case starting
+        case waiting(DeviceCode)
+        case done(String)
+        case failed(String)
+    }
+    @Published private(set) var stage = Stage.starting
+    private var task: Task<Void, Never>?
+
+    func start(_ service: WatchService, with watch: Watchlists) {
+        task?.cancel()
+        stage = .starting
+        let client = watch.client(service)
+        task = Task {
+            do {
+                var code = try await client.start()
+                stage = .waiting(code)
+                var wait = code.interval
+                var renewals = 0
+                var failures = 0
+                while !Task.isCancelled {
+                    try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    // A code lasts a few minutes. Replace it quietly a couple of times before giving up.
+                    if Date() >= code.expires {
+                        renewals += 1
+                        guard renewals <= 2 else { throw Problem("The code has expired. Try again.") }
+                        code = try await client.start()
+                        wait = code.interval
+                        stage = .waiting(code)
+                        continue
+                    }
+                    let answer: WatchPoll
+                    do {
+                        answer = try await client.poll(code)
+                        failures = 0
+                    } catch let error as URLError {
+                        // Keep waiting through short network drops.
+                        failures += 1
+                        if failures >= 5 { throw error }
+                        continue
+                    }
+                    switch answer {
+                    case .pending: continue
+                    case .slower: wait += 5
+                    case .done(let token):
+                        let name = await watch.connect(service, token: token)
+                        stage = .done(name)
+                        return
+                    }
+                }
+            } catch {
+                if !Task.isCancelled && !(error is CancellationError) { stage = .failed(error.localizedDescription) }
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
+
+enum WatchQR {
+    /// A sharp QR code for a phone to scan from across the room.
+    static func image(_ text: String, scale: CGFloat = 14) -> CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) else {
+            return nil
+        }
+        return CIContext().createCGImage(output, from: output.extent)
+    }
+}
