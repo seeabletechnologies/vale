@@ -329,8 +329,14 @@ struct TVAddons: View {
     @State private var installing = false
     @State private var message = ""
     @State private var remove: Addon?
+    @State private var importing = false
     var body: some View {
         List {
+            Section {
+                Button("Import from Stremio") { importing = true }
+            } footer: {
+                Text("Sign in with your phone to copy the add-ons from your Stremio account.")
+            }
             Section {
                 TextField("HTTPS or stremio:// manifest URL", text: $link)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -397,6 +403,7 @@ struct TVAddons: View {
             }
         }
         .navigationTitle("Add-ons")
+        .fullScreenCover(isPresented: $importing) { TVStremioImport() }
         .alert(item: $remove) { item in
             Alert(
                 title: Text("Remove \(item.name)?"),
