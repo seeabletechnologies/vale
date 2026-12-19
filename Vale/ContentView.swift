@@ -76,8 +76,21 @@ struct ContentView: View {
                 .onAppear { if hiddenBarOn == tab { hiddenBarOn = nil } }
                 .onDisappear { if selection == tab { hiddenBarOn = tab } }
                 .navigationDestination(for: Show.self) { s in Details(show: s) }
+                .navigationDestination(for: Route.self) { $0.page }
         }
         .toolbar(.hidden, for: .tabBar)
+    }
+}
+/// Pages that hold title links must be pushed by value too. A title link inside a page opened
+/// with a view-builder NavigationLink opens the wrong page or lands on another tab.
+enum Route: Hashable {
+    case myList, downloads, upcoming
+    @ViewBuilder var page: some View {
+        switch self {
+        case .myList: MyList()
+        case .downloads: Downloads()
+        case .upcoming: Upcoming()
+        }
     }
 }
 struct Mark: View {
@@ -550,22 +563,16 @@ struct Home: View {
                     Mark()
                 }
                 Spacer()
-                NavigationLink {
-                    MyList()
-                } label: {
+                NavigationLink(value: Route.myList) {
                     HStack(spacing: 6) {
                         Image(systemName: "bookmark")
                         Text("My List")
                     }.font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                NavigationLink {
-                    Downloads()
-                } label: {
+                NavigationLink(value: Route.downloads) {
                     Image(systemName: "arrow.down.to.line").accessibilityLabel("Downloads")
                 }
-                NavigationLink {
-                    Upcoming()
-                } label: {
+                NavigationLink(value: Route.upcoming) {
                     Image(systemName: "bell").accessibilityLabel("New arrivals")
                 }
             }.font(.title2).padding(.horizontal, 23).frame(height: 37)

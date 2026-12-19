@@ -265,14 +265,10 @@ struct Library: View {
     var body: some View {
         List {
             Section {
-                NavigationLink {
-                    Downloads()
-                } label: {
+                NavigationLink(value: Route.downloads) {
                     Label("Downloads", systemImage: "arrow.down.circle")
                 }
-                NavigationLink {
-                    MyList()
-                } label: {
+                NavigationLink(value: Route.myList) {
                     Label("My List", systemImage: "bookmark")
                 }
                 NavigationLink {
@@ -292,9 +288,7 @@ struct Library: View {
                 } label: {
                     Label("Watch History", systemImage: "clock.arrow.circlepath")
                 }
-                NavigationLink {
-                    Upcoming()
-                } label: {
+                NavigationLink(value: Route.upcoming) {
                     Label("New & Hot", systemImage: "bell")
                 }
             }

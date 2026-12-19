@@ -244,9 +244,7 @@ struct Details: View {
                 }.contentShape(Rectangle())
             }.disabled(!ep.available).contextMenu { Button("Choose Source") { sources = e } }
             if let d = app.prefs.downloads.first(where: { $0.id == e.id }) {
-                NavigationLink {
-                    Downloads()
-                } label: {
+                NavigationLink(value: Route.downloads) {
                     Image(systemName: d.ready ? "checkmark.circle" : "arrow.down.circle.dotted").font(.title2)
                 }
             } else {
