@@ -191,12 +191,18 @@ struct PreferencesView: View {
 struct AddonsView: View {
     @EnvironmentObject var app: Store
     @State var install = false
+    @State var importing = false
     var body: some View {
         List {
             Button {
                 install = true
             } label: {
                 Action("Install from URL", "plus")
+            }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            Button {
+                importing = true
+            } label: {
+                Action("Import from Stremio", "square.and.arrow.down")
             }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             Section("Installed") {
                 ForEach($app.prefs.addons) { $a in
@@ -223,6 +229,7 @@ struct AddonsView: View {
         }
         .navigationTitle("Add-ons").navigationBarTitleDisplayMode(.large).toolbar { EditButton() }
         .sheet(isPresented: $install) { LinkForm(initial: "") }
+        .sheet(isPresented: $importing) { StremioImportSheet().preferredColorScheme(.dark) }
         .onChange(of: app.prefs.addons) { _, _ in Task { await app.refresh() } }
         .onChange(of: app.prefs.hidden) { _, _ in Task { await app.refresh() } }
     }
