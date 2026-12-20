@@ -249,15 +249,21 @@ import TVServices
             }
         }
     }
-    // My List also covers the connected Trakt and Simkl watchlists, so a title is listed if any of them has it.
-    func listed(_ show: Show) -> Bool { profile.saved.contains { $0.id == show.id } || watch.contains(show) }
+    // Read-only imports have their own rows and can still be saved locally.
+    func listed(_ show: Show) -> Bool { profile.saved.contains { $0.id == show.id } || watch.editableContains(show) }
     func toggle(_ show: Show) {
         if listed(show) {
             profile.saved.removeAll { $0.id == show.id }
-            Task { if let problem = await watch.remove(show) { notice = problem } }
+            Task { [owner = watch.owner] in
+                guard owner == watch.owner else { return }
+                if let problem = await watch.remove(show), owner == watch.owner { notice = problem }
+            }
         } else {
             profile.saved.insert(TVProfile.bookmark(show), at: 0)
-            Task { if let problem = await watch.add(show) { notice = problem } }
+            Task { [owner = watch.owner] in
+                guard owner == watch.owner else { return }
+                if let problem = await watch.add(show), owner == watch.owner { notice = problem }
+            }
         }
     }
     /// Checks the watchlists when Vale opens, a profile opens or a list appears. Never on a timer.

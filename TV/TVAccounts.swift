@@ -13,6 +13,11 @@ struct TVAccounts: View {
     @EnvironmentObject var app: TVLibrary
     @State private var signing: WatchService?
     @State private var leaving: WatchService?
+    @State private var enabling: WatchService?
+    @State private var write = false
+    private func setSync(_ service: WatchService, enabled: Bool) {
+        do { try app.watch.setTwoWay(service, enabled: enabled) } catch { app.notice = error.localizedDescription }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Trakt & Simkl").font(.system(size: 72, weight: .bold)).frame(height: 102).padding(.bottom, 30)
@@ -27,15 +32,30 @@ struct TVAccounts: View {
                                     Text(service.name)
                                     Spacer()
                                     Text(list.user.isEmpty ? "Connected" : list.user)
-                                    Text(list.checked == nil ? "Loading…" : "\(list.items.count) titles")
+                                    Text(list.checked == nil ? "Refresh to load" : "\(list.items.count) titles")
                                         .foregroundStyle(.secondary)
                                     Image(systemName: "checkmark.circle.fill")
                                 }
                             }
                             .buttonStyle(TVRowStyle()).focusEffectDisabled()
                             .accessibilityHint("Disconnect \(service.name)")
+                            Button {
+                                if list.target != nil {
+                                    setSync(service, enabled: false)
+                                } else {
+                                    enabling = service
+                                }
+                            } label: {
+                                HStack {
+                                    Text("Two-way sync with \(service.name)")
+                                    Spacer()
+                                    Text(list.target == nil ? "Off" : "On")
+                                }
+                            }.buttonStyle(TVRowStyle()).focusEffectDisabled()
+                            note(service.syncExplanation)
                         } else {
                             Button {
+                                write = false
                                 signing = service
                             } label: {
                                 HStack(spacing: 22) {
@@ -46,8 +66,10 @@ struct TVAccounts: View {
                             }.buttonStyle(TVRowStyle()).focusEffectDisabled()
                         }
                     }
+                    Button("Refresh Watchlists") { app.syncWatchlists(force: true) }
+                        .buttonStyle(TVRowStyle()).focusEffectDisabled()
                     note(
-                        "Connected watchlists appear on Home and in Library for \(app.member.name). Adding a title to My List adds it to them too, and removing it removes it from them."
+                        "Connected watchlists appear on Home and in Library for \(app.member.name). Imports start read-only. Enable two-way sync separately for each account."
                     )
                     if app.watch.available(.trakt) {
                         note("Vale uses Trakt but is not endorsed or certified by Trakt.")
@@ -61,7 +83,7 @@ struct TVAccounts: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(backdrop.ignoresSafeArea())
         .fullScreenCover(item: $signing) { service in
-            TVWatchSignIn(service: service).environmentObject(app)
+            TVWatchSignIn(service: service, write: write).environmentObject(app)
         }
         .confirmationDialog(
             "Disconnect \(leaving?.name ?? "")?",
@@ -71,7 +93,26 @@ struct TVAccounts: View {
             Button("Disconnect", role: .destructive) { app.watch.disconnect(service) }
             Button("Cancel", role: .cancel) {}
         } message: { service in
-            Text("Your \(service.listName) stays on \(service.site). It no longer appears in Vale for \(app.member.name).")
+            Text(
+                "Your \(service.listName) stays on \(service.site). It no longer appears in Vale for \(app.member.name)."
+            )
+        }
+        .confirmationDialog(
+            "Enable two-way sync with \(enabling?.name ?? "")?",
+            isPresented: Binding(get: { enabling != nil }, set: { if !$0 { enabling = nil } }),
+            titleVisibility: .visible, presenting: enabling
+        ) { service in
+            Button(service == .trakt ? "Enable Sync" : "Approve Private Lists") {
+                if service == .simkl {
+                    write = true
+                    signing = service
+                } else {
+                    setSync(service, enabled: true)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { service in
+            Text(service.syncExplanation)
         }
         .onAppear { app.syncWatchlists() }
     }
@@ -81,6 +122,7 @@ struct TVWatchSignIn: View {
     @EnvironmentObject var app: TVLibrary
     @Environment(\.dismiss) private var dismiss
     let service: WatchService
+    var write = false
     @StateObject private var link = WatchLink()
 
     // auth.trakt.tv/activate reads better than the full address.
@@ -131,8 +173,12 @@ struct TVWatchSignIn: View {
                 case .done(let name):
                     Text(name.isEmpty ? "\(service.name) is connected." : "Connected as \(name).")
                         .font(.system(size: 40, weight: .semibold))
-                    Text("Your \(service.listName) now appears on Home and in Library.")
-                        .font(.system(size: 34)).foregroundStyle(Color(white: 0.85))
+                    Text(
+                        write
+                            ? "Two-way sync is enabled for your private Vale lists."
+                            : "Your \(service.listName) now appears on Home and in Library."
+                    )
+                    .font(.system(size: 34)).foregroundStyle(Color(white: 0.85))
                 case .failed(let problem):
                     Text(problem).font(.system(size: 34)).foregroundStyle(Color(white: 0.85))
                         .fixedSize(horizontal: false, vertical: true)
@@ -142,7 +188,8 @@ struct TVWatchSignIn: View {
                     case .done:
                         Button("Done") { dismiss() }.buttonStyle(TVPill(primary: true))
                     case .failed:
-                        Button("Try Again") { link.start(service, with: app.watch) }.buttonStyle(TVPill(primary: true))
+                        Button("Try Again") { link.start(service, with: app.watch, write: write) }.buttonStyle(
+                            TVPill(primary: true))
                         Button("Cancel") { dismiss() }.buttonStyle(TVPill())
                     default:
                         Button("Cancel") { dismiss() }.buttonStyle(TVPill())
@@ -154,7 +201,7 @@ struct TVWatchSignIn: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(backdrop.ignoresSafeArea())
-        .onAppear { link.start(service, with: app.watch) }
+        .onAppear { link.start(service, with: app.watch, write: write) }
         .onDisappear { link.stop() }
     }
 }

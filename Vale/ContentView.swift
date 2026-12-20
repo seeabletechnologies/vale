@@ -515,7 +515,7 @@ struct Home: View {
                     if filter.isEmpty {
                         if !app.watching.isEmpty { ResumeRail() }
                         Rail(title: "My List", items: app.prefs.saved)
-                        ForEach(app.watch.lists) { Rail(title: $0.service.listName, items: $0.items) }
+                        ForEach(app.watch.rows) { Rail(title: $0.name, items: $0.items) }
                         if app.watching.isEmpty && rows.isEmpty { ResumeRail() }
                     }
                     Rail(title: "More for You", items: feed.picks)

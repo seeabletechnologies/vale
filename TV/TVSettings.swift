@@ -381,6 +381,7 @@ struct TVAddons: View {
                     NavigationLink {
                         List {
                             Toggle("Enabled", isOn: $addon.enabled)
+                            Text(addon.profileOnly == true ? "Only for \(app.member.name)" : "Shared on this Apple TV")
                             Text(addon.resources.joined(separator: "  •  "))
                             if !addon.catalogs.isEmpty {
                                 Text("Rows below are shown or hidden for \(app.member.name) only.")

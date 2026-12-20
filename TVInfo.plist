@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>ValeTraktClientID</key><string>$(VALE_TRAKT_CLIENT_ID)</string>
+<key>ValeSimklClientID</key><string>$(VALE_SIMKL_CLIENT_ID)</string>
 <key>CFBundleDisplayName</key><string>Vale</string>
 <key>ValeGroup</key><string>$(VALE_GROUP)</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>valetv</string></array></dict></array>

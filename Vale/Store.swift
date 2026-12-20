@@ -213,15 +213,21 @@ enum Disk {
         history.insert(History(entry: entry, elapsed: time, length: total), at: 0)
         prefs.history = Array(history.prefix(100))
     }
-    // My List also covers the connected Trakt and Simkl watchlists, so a title is listed if any of them has it.
-    func listed(_ s: Show) -> Bool { prefs.saved.contains { $0.id == s.id } || watch.contains(s) }
+    // Read-only imports have their own rows and can still be saved locally.
+    func listed(_ s: Show) -> Bool { prefs.saved.contains { $0.id == s.id } || watch.editableContains(s) }
     func saveShow(_ s: Show) {
         if listed(s) {
             prefs.saved.removeAll { $0.id == s.id }
-            Task { if let problem = await watch.remove(s) { message = problem } }
+            Task { [owner = watch.owner] in
+                guard owner == watch.owner else { return }
+                if let problem = await watch.remove(s), owner == watch.owner { message = problem }
+            }
         } else {
             prefs.saved.insert(s, at: 0)
-            Task { if let problem = await watch.add(s) { message = problem } }
+            Task { [owner = watch.owner] in
+                guard owner == watch.owner else { return }
+                if let problem = await watch.add(s), owner == watch.owner { message = problem }
+            }
         }
     }
     /// Checks the watchlists when the app opens or a list appears. Pull to refresh forces a check.

@@ -201,8 +201,8 @@ struct TVHome: View {
                     TVShows(heading: "Watch Now", shows: app.samples, landscape: true)
                 }
                 TVShows(heading: "My List", shows: app.profile.saved, landscape: true)
-                ForEach(app.watch.lists) { list in
-                    TVShows(heading: list.service.listName, shows: list.items, landscape: true)
+                ForEach(app.watch.rows) { list in
+                    TVShows(heading: list.name, shows: list.items, landscape: true)
                 }
                 TVShows(heading: "More for You", shows: feed.picks, landscape: true)
                 ForEach(feed.rows) { shelf in
@@ -403,8 +403,8 @@ struct TVCollection: View {
                 } else {
                     TVShows(heading: "My List", shows: app.profile.saved)
                 }
-                ForEach(app.watch.lists) { list in
-                    TVShows(heading: list.service.listName, shows: list.items)
+                ForEach(app.watch.rows) { list in
+                    TVShows(heading: list.name, shows: list.items)
                 }
                 TVShows(
                     heading: "Recently Watched", shows: app.profile.history.map(\.entry.show).unique(),

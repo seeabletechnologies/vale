@@ -14,7 +14,7 @@ struct WatchAccounts: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(
-                        "Connected watchlists appear on Home and in My List. Adding a title to My List adds it to them too, and removing it removes it from them."
+                        "Imports appear on Home and in My List. They start read-only. Enable two-way sync separately for each account to share future My List changes."
                     )
                     if app.watch.available(.trakt) {
                         Text("Vale uses Trakt but is not endorsed or certified by Trakt.")
@@ -23,7 +23,7 @@ struct WatchAccounts: View {
             }
         }
         .navigationTitle("Trakt & Simkl")
-        .refreshable { _ = await app.watch.sync(force: true) }
+        .refreshable { if let problem = await app.watch.sync(force: true) { app.message = problem } }
     }
 }
 
@@ -32,14 +32,41 @@ private struct WatchAccountRow: View {
     let service: WatchService
     @State private var signing = false
     @State private var confirming = false
+    @State private var requestingWrite = false
+    @State private var upgrading = false
+    private func setSync(_ enabled: Bool) {
+        do { try app.watch.setTwoWay(service, enabled: enabled) } catch { app.message = error.localizedDescription }
+    }
     var body: some View {
         if let list = app.watch.list(service) {
             LabeledContent {
-                Text(list.checked == nil ? "Loading…" : "\(list.items.count) titles")
+                Text(list.checked == nil ? "Refresh to load" : "\(list.items.count) titles")
             } label: {
                 Text(service.name)
                 Text(list.user.isEmpty ? "Connected" : "Connected as \(list.user)")
             }
+            Toggle(
+                "Two-way sync",
+                isOn: Binding(
+                    get: { list.target != nil },
+                    set: { enabled in
+                        if enabled { requestingWrite = true } else { setSync(false) }
+                    }
+                )
+            )
+            .confirmationDialog(
+                "Enable two-way sync with \(service.name)?", isPresented: $requestingWrite,
+                titleVisibility: .visible
+            ) {
+                Button(service == .trakt ? "Enable Sync" : "Approve Private Lists") {
+                    if service == .simkl { upgrading = true } else { setSync(true) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(service.syncExplanation)
+            }
+            .sheet(isPresented: $upgrading) { WatchSignIn(service: service, write: true) }
+            Text(service.syncExplanation).font(.footnote).foregroundStyle(.secondary)
             Button("Disconnect \(service.name)", role: .destructive) { confirming = true }
                 .confirmationDialog(
                     "Disconnect \(service.name)?", isPresented: $confirming, titleVisibility: .visible
@@ -69,6 +96,7 @@ struct WatchSignIn: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let service: WatchService
+    var write = false
     @StateObject private var link = WatchLink()
     @State private var copied = false
     var body: some View {
@@ -104,8 +132,12 @@ struct WatchSignIn: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 case .done(let name):
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(.green)
-                    Text(name.isEmpty ? "\(service.name) is connected" : "Connected as \(name)")
-                        .font(.headline)
+                    Text(
+                        write
+                            ? "Two-way sync enabled"
+                            : (name.isEmpty ? "\(service.name) is connected" : "Connected as \(name)")
+                    )
+                    .font(.headline)
                     Button {
                         dismiss()
                     } label: {
@@ -115,7 +147,7 @@ struct WatchSignIn: View {
                     Image(systemName: "exclamationmark.triangle").font(.system(size: 44)).foregroundStyle(.orange)
                     Text(problem).multilineTextAlignment(.center)
                     Button {
-                        link.start(service, with: app.watch)
+                        link.start(service, with: app.watch, write: write)
                     } label: {
                         Text("Try Again").foregroundStyle(.black)
                     }.buttonStyle(.borderedProminent)
@@ -132,7 +164,7 @@ struct WatchSignIn: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { link.start(service, with: app.watch) }
+        .onAppear { link.start(service, with: app.watch, write: write) }
         .onDisappear { link.stop() }
     }
 }

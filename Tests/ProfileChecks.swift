@@ -48,6 +48,29 @@ func checkProfiles() throws {
     main = vault.load(again.roster.main, shared: again.roster.shared)
     check(main.position(first.id) == 120 && main.addons.count == 2, "separate progress and shared add-ons")
 
+    // Private imports round-trip for primary and secondary profiles without entering household storage.
+    var privateRoster = roster
+    let adultImporter = privateRoster.add(name: "Owner", avatar: .owl, kids: false)!
+    var secondary = vault.load(adultImporter, shared: privateRoster.shared)
+    let personal = Addon(manifest: "https://example.org/private-key/manifest.json", name: "Private", resources: ["stream"])
+    secondary.importStremio([personal, personal])
+    privateRoster.shared = secondary.shared
+    check(vault.save(secondary, for: adultImporter.id, roster: privateRoster), "save profile imports")
+    let reopened = vault.load(adultImporter, shared: vault.open().roster.shared)
+    check(reopened.addons.filter { $0.id == personal.id }.count == 1 && reopened.addons.last?.profileOnly == true,
+          "Stremio imports stay with their owner across launches")
+    check(!String(decoding: store.data(forKey: TVVault.rosterKey)!, as: UTF8.self).contains("private-key")
+          && !vault.load(child, shared: privateRoster.shared).addons.contains { $0.id == personal.id }
+          && !vault.load(roster.main, shared: privateRoster.shared).addons.contains { $0.id == personal.id },
+          "private URLs never enter the household roster or other TV profiles")
+    var primary = main
+    primary.importStremio([personal])
+    check(primary.shared == main.shared && vault.save(primary, for: roster.main.id, roster: roster)
+          && vault.load(roster.main, shared: roster.shared).addons.last?.profileOnly == true,
+          "main profile also keeps Stremio add-ons private")
+    vault.delete(adultImporter.id)
+    check(vault.save(main, for: roster.main.id, roster: roster), "restore the household")
+
     // Names, limit and deletion.
     check(roster.add(name: " \n ", avatar: .owl, kids: false) == nil, "a profile needs a name")
     check(TVMember.tidy(String(repeating: "x", count: 90)).count == 20, "limit long names")

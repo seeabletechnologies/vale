@@ -1,6 +1,5 @@
 import Combine
-import CoreImage
-import CoreImage.CIFilterBuiltins
+import CoreGraphics
 import Foundation
 import Security
 
@@ -12,14 +11,15 @@ import Security
 
 // MARK: Keys
 
-/// Public client IDs from each service's developer page. They identify the app and are not
-/// secrets, so they can be committed. Leave one empty to hide that service.
-/// - Trakt: create an app at trakt.tv/oauth/applications with the redirect URI below.
-/// - Simkl: Settings → Developer → new app of the type "Mobile, desktop & browser apps".
+/// Set public client IDs in the build configuration. See README for registration.
 enum WatchKeys {
-    static let trakt = ""
-    static let simkl = ""
-    static let redirect = "urn:ietf:wg:oauth:2.0:oob"
+    private static func clientID(_ key: String) -> String {
+        let value = (Bundle.main.object(forInfoDictionaryKey: key) as? String)?.clean ?? ""
+        return value.hasPrefix("$(") ? "" : value
+    }
+    static let trakt = clientID("ValeTraktClientID")
+    static let simkl = clientID("ValeSimklClientID")
+    static let redirect = "https://vale.seeabletechnologies.co.uk/"
     static var all: [WatchService: String] { [.trakt: trakt, .simkl: simkl] }
 }
 
@@ -28,13 +28,32 @@ enum WatchService: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var name: String { self == .trakt ? "Trakt" : "Simkl" }
     var listName: String { self == .trakt ? "Trakt Watchlist" : "Simkl Plan to Watch" }
+    var syncExplanation: String {
+        switch self {
+        case .trakt:
+            return
+                "Future My List changes will add and remove titles on your Trakt Watchlist. Existing saves stay where they are."
+        case .simkl:
+            return
+                "Requires Simkl PRO or VIP. Approve write access to create or reuse private Vale (Movies) and Vale (TV) lists. Future My List changes sync with these lists. Plan to Watch and watch history stay read-only."
+        }
+    }
     var site: String { self == .trakt ? "trakt.tv" : "simkl.com" }
+}
+
+/// Permission belongs to a specific Keychain sign-in. A new sign-in is always read-only.
+enum WatchTarget: Codable, Equatable {
+    case trakt
+    case simkl(movies: Int, tv: Int)
 }
 
 struct WatchToken: Codable, Equatable {
     var access: String
     var refresh: String
     var expires: Date
+    var target: WatchTarget?
+    var accountID: Int?
+    var scope: String?
     // Renew a day early so a token never runs out in the middle of a session.
     var stale: Bool { expires.timeIntervalSinceNow < 86_400 }
 }
@@ -55,6 +74,15 @@ struct WatchList: Codable, Equatable, Identifiable {
     var items: [Show] = []
     var stamps: [String: String] = [:]
     var checked: Date?
+    var target: WatchTarget?
+    var custom: [Show]?
+    var editable: [Show] {
+        switch target {
+        case .trakt: return items
+        case .simkl: return custom ?? []
+        case nil: return []
+        }
+    }
     var id: String { service.rawValue }
     func contains(_ id: String) -> Bool { items.contains { $0.id == id } }
     // Keep cached entries small. Full details load when a title opens.
@@ -74,7 +102,8 @@ struct WatchSignedOut: LocalizedError {
 }
 
 enum WatchPoll: Equatable {
-    case pending, slower, done(WatchToken)
+    case pending, slower
+    case done(WatchToken)
 }
 
 // MARK: Transport and storage
@@ -106,7 +135,10 @@ protocol TokenVault {
 struct KeychainVault: TokenVault {
     var service = "com.seeableapps.vale.watchlists"
     private func query(_ key: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key]
+        [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+        ]
     }
     func read(_ key: String) -> WatchToken? {
         var q = query(key)
@@ -119,9 +151,14 @@ struct KeychainVault: TokenVault {
         return try? JSONDecoder().decode(WatchToken.self, from: data)
     }
     func write(_ token: WatchToken?, _ key: String) {
-        SecItemDelete(query(key) as CFDictionary)
-        guard let token, let data = try? JSONEncoder().encode(token) else { return }
+        guard let token else {
+            SecItemDelete(query(key) as CFDictionary)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(token) else { return }
         var q = query(key)
+        let update = [kSecValueData as String: data] as CFDictionary
+        guard SecItemUpdate(q as CFDictionary, update) == errSecItemNotFound else { return }
         q[kSecValueData as String] = data
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(q as CFDictionary, nil)
@@ -195,12 +232,14 @@ struct WatchClient {
     private func signed(
         _ path: String, method: String = "GET", token: WatchToken, json: Any? = nil, query: [URLQueryItem] = []
     ) async throws -> (body: Any?, reply: HTTPURLResponse) {
-        let answer = try await call(request(api, path, method: method, token: token.access, json: json, query: query))
+        let answer = try await call(
+            request(api, path, method: method, token: token.access, json: json, query: query))
         switch answer.reply.statusCode {
         case 200..<300: return answer
         case 401: throw WatchSignedOut(service: service)
         case 403:
-            throw Problem("\(service.name) didn’t allow this. Disconnect \(service.name) in Settings and connect again.")
+            throw Problem(
+                "\(service.name) didn’t allow this. Disconnect \(service.name) in Settings and connect again.")
         case 420:
             throw Problem("Your Trakt watchlist is full. Remove some titles on trakt.tv, then try again.")
         case 429: throw Problem("\(service.name) is busy. Try again in a minute.")
@@ -210,13 +249,13 @@ struct WatchClient {
 
     // MARK: Sign in
 
-    func start() async throws -> DeviceCode {
+    func start(write: Bool = false) async throws -> DeviceCode {
         let r =
             service == .trakt
             ? try request(auth, "/oauth/device/code", method: "POST", json: ["client_id": clientID])
             : try request(
                 auth, "/oauth2/device", method: "POST",
-                form: ["client_id": clientID, "scope": "media:read media:write"])
+                form: ["client_id": clientID, "scope": write ? "media:read media:write" : "media:read"])
         let (body, reply) = try await call(r)
         let o = body as? JSON ?? [:]
         let page = o.str("verification_url").or(o.str("verification_uri"))
@@ -267,7 +306,7 @@ struct WatchClient {
         let life = (o["expires_in"] as? NSNumber)?.doubleValue ?? 86_400
         return WatchToken(
             access: o.str("access_token"), refresh: o.str("refresh_token").or(old),
-            expires: Date().addingTimeInterval(max(life - 3600, 600)))
+            expires: Date().addingTimeInterval(max(life - 3600, 600)), scope: o["scope"] as? String)
     }
 
     /// Trakt refresh tokens work once, so always keep the pair this returns.
@@ -285,7 +324,12 @@ struct WatchClient {
                 auth, "/oauth2/token", method: "POST",
                 form: ["grant_type": "refresh_token", "client_id": clientID, "refresh_token": token.refresh])
         let (body, reply) = try await call(r)
-        if reply.statusCode == 200, let fresh = Self.token(body, keeping: token.refresh) { return fresh }
+        if reply.statusCode == 200, var fresh = Self.token(body, keeping: token.refresh) {
+            fresh.accountID = token.accountID
+            fresh.scope = fresh.scope ?? token.scope
+            fresh.target = token.target
+            return fresh
+        }
         if [400, 401, 403].contains(reply.statusCode) { throw WatchSignedOut(service: service) }
         throw Problem("Couldn’t reach \(service.name). Try again later.")
     }
@@ -293,7 +337,8 @@ struct WatchClient {
     func revoke(_ token: WatchToken) async {
         let r =
             service == .trakt
-            ? try? request(auth, "/oauth/revoke", method: "POST", json: ["token": token.access, "client_id": clientID])
+            ? try? request(
+                auth, "/oauth/revoke", method: "POST", json: ["token": token.access, "client_id": clientID])
             : try? request(auth, "/oauth2/revoke", method: "POST", form: ["token": token.refresh.or(token.access)])
         if let r { _ = try? await call(r) }
     }
@@ -304,17 +349,34 @@ struct WatchClient {
         return service == .trakt ? user.str("username").or(user.str("name")) : user.str("name")
     }
 
+    private var invalid: Problem { Problem("\(service.name) sent an invalid list. Try again.") }
+
+    func simklAccount(_ token: WatchToken) async throws -> (id: Int, name: String) {
+        let answer = try await signed("/users/settings", token: token)
+        guard let settings = answer.body as? JSON, let id = Int(settings.obj("account").str("id")), id > 0
+        else { throw invalid }
+        return (id, settings.obj("user").str("name"))
+    }
+
     // MARK: Lists
 
     /// Small timestamps that say whether the watchlist changed since the last check.
     func activity(_ token: WatchToken) async throws -> [String: String] {
-        let answer = try await signed(service == .trakt ? "/sync/last_activities" : "/sync/activities", token: token)
+        let answer = try await signed(
+            service == .trakt ? "/sync/last_activities" : "/sync/activities", token: token)
         guard let o = answer.body as? JSON else { throw Problem("\(service.name) sent an unexpected reply.") }
         var stamps = [String: String]()
         if service == .trakt {
-            for type in ["movies", "shows"] { stamps[type] = o.obj(type).str("watchlisted_at") }
+            for type in ["movies", "shows"] {
+                guard let group = o[type] as? JSON,
+                    group["watchlisted_at"] is String || group["watchlisted_at"] is NSNull
+                else { throw invalid }
+                stamps[type] = group.str("watchlisted_at")
+            }
         } else {
+            guard !o.str("all").isEmpty, Self.simklTypes.contains(where: { o[$0] is JSON }) else { throw invalid }
             stamps["all"] = o.str("all")
+            stamps["custom"] = o.obj("custom_lists").obj("lists").str("all")
             for type in Self.simklTypes {
                 for bucket in Self.simklBuckets + ["removed_from_list"] {
                     stamps[type + "." + bucket] = o.obj(type).str(bucket)
@@ -338,14 +400,27 @@ struct WatchClient {
             list.items = try await simklFull(token)
         } else if stamps["all"] != since {
             func moved(_ buckets: [String]) -> Bool {
-                Self.simklTypes.contains { t in buckets.contains { stamps[t + "." + $0] != old.stamps[t + "." + $0] } }
+                Self.simklTypes.contains { t in
+                    buckets.contains { stamps[t + "." + $0] != old.stamps[t + "." + $0] }
+                }
             }
-            if moved(Self.simklBuckets) { list.items = try await simklDelta(list.items, since: since, token: token) }
+            if moved(Self.simklBuckets) {
+                list.items = try await simklDelta(list.items, since: since, token: token)
+            }
             if moved(["removed_from_list"]) {
                 let keep = try await simklIDs(token)
                 list.items.removeAll { !keep.contains($0.id) }
             }
         }
+        if case .simkl(let movies, let tv) = token.target,
+            list.custom == nil || old.target != token.target || stamps["custom"] != old.stamps["custom"]
+                || (stamps["custom"] == "" && stamps["all"] != since)
+        {
+            let films = try await customItems(movies, media: "movies", token: token)
+            let shows = try await customItems(tv, media: "tv", token: token)
+            list.custom = (films + shows).unique()
+        }
+        list.target = token.target
         // Keep the new timestamps only once every fetch has worked.
         list.stamps = stamps
         list.checked = Date()
@@ -355,16 +430,26 @@ struct WatchClient {
     private func traktList(_ token: WatchToken) async throws -> [Show] {
         var found = [(added: String, show: Show)]()
         for type in ["movies", "shows"] {
-            var page = 1, pages = 1
-            // Ten pages of a hundred is more than any watchlist Trakt allows.
-            while page <= min(pages, 10) {
+            var page = 1
+            var pages = 1
+            while page <= pages {
                 let answer = try await signed(
                     "/sync/watchlist/\(type)/added/desc", token: token,
                     query: [.init(name: "page", value: String(page)), .init(name: "limit", value: "100")])
-                pages = Int(answer.reply.value(forHTTPHeaderField: "X-Pagination-Page-Count") ?? "") ?? 1
-                for row in answer.body as? [JSON] ?? [] {
-                    let item = row.obj(type == "movies" ? "movie" : "show")
-                    guard let show = Self.listed(item, type: type == "movies" ? "movie" : "series") else { continue }
+                guard let rows = answer.body as? [JSON] else { throw invalid }
+                if let count = answer.reply.value(forHTTPHeaderField: "X-Pagination-Page-Count") {
+                    guard let n = Int(count), (0...1000).contains(n),
+                        n >= page || (page == 1 && n == 0 && rows.isEmpty)
+                    else { throw invalid }
+                    pages = n
+                }
+                for row in rows {
+                    guard let item = row[type == "movies" ? "movie" : "show"] as? JSON,
+                        !item.obj("ids").isEmpty
+                    else { throw invalid }
+                    guard let show = Self.listed(item, type: type == "movies" ? "movie" : "series") else {
+                        continue
+                    }
                     found.append((row.str("listed_at"), show))
                 }
                 page += 1
@@ -374,11 +459,26 @@ struct WatchClient {
         return found.sorted { $0.added > $1.added }.map(\.show).unique()
     }
 
-    private func simklRows(_ body: Any?) -> [(status: String, added: String, show: Show)] {
-        guard let o = body as? JSON else { return [] }
+    // Simkl documents {} as the empty result. Reject error objects, missing IDs and bad buckets.
+    private func simklGroups(_ body: Any?) throws -> [(String, [JSON])] {
+        let keys = ["movies", "shows", "anime"]
+        guard let o = body as? JSON, o["error"] == nil, o.isEmpty || keys.contains(where: { o[$0] != nil })
+        else { throw invalid }
+        return try keys.filter { o[$0] != nil }.map { key in
+            let kind = key == "movies" ? "movie" : "show"
+            guard let rows = o[key] as? [JSON], rows.allSatisfy({ !$0.obj(kind).obj("ids").isEmpty }) else {
+                throw invalid
+            }
+            return (key, rows)
+        }
+    }
+
+    private func simklRows(_ body: Any?) throws -> [(status: String, added: String, show: Show)] {
         var rows = [(status: String, added: String, show: Show)]()
-        for (group, kind) in [("movies", "movie"), ("shows", "show"), ("anime", "show")] {
-            for row in o.rows(group) {
+        for (group, items) in try simklGroups(body) {
+            let kind = group == "movies" ? "movie" : "show"
+            for row in items {
+                guard Self.simklBuckets.contains(row.str("status")) else { throw invalid }
                 let film = group == "movies" || row.str("anime_type") == "movie"
                 guard let show = Self.listed(row.obj(kind), type: film ? "movie" : "series") else { continue }
                 rows.append((row.str("status"), row.str("added_to_watchlist_at"), show))
@@ -389,13 +489,14 @@ struct WatchClient {
 
     private func simklFull(_ token: WatchToken) async throws -> [Show] {
         let answer = try await signed("/sync/all-items/all/plantowatch", token: token)
-        return simklRows(answer.body).sorted { $0.added > $1.added }.map(\.show).unique()
+        return try simklRows(answer.body).sorted { $0.added > $1.added }.map(\.show).unique()
     }
 
     private func simklDelta(_ items: [Show], since: String, token: WatchToken) async throws -> [Show] {
-        let answer = try await signed("/sync/all-items", token: token, query: [.init(name: "date_from", value: since)])
+        let answer = try await signed(
+            "/sync/all-items", token: token, query: [.init(name: "date_from", value: since)])
         var items = items
-        for row in simklRows(answer.body) {
+        for row in try simklRows(answer.body) {
             items.removeAll { $0.id == row.show.id }
             if row.status == "plantowatch" { items.insert(row.show, at: 0) }
         }
@@ -405,10 +506,9 @@ struct WatchClient {
     private func simklIDs(_ token: WatchToken) async throws -> Set<String> {
         let answer = try await signed(
             "/sync/all-items/all/plantowatch", token: token, query: [.init(name: "extended", value: "ids_only")])
-        let o = answer.body as? JSON ?? [:]
         return Set(
-            ["movies", "shows", "anime"].flatMap { group in
-                o.rows(group).map { row in row.obj(group == "movies" ? "movie" : "show").obj("ids").str("imdb") }
+            try simklGroups(answer.body).flatMap { group, rows in
+                rows.map { row in row.obj(group == "movies" ? "movie" : "show").obj("ids").str("imdb") }
             })
     }
 
@@ -422,30 +522,107 @@ struct WatchClient {
             background: "https://images.metahub.space/background/medium/\(imdb)/img", year: o.str("year"))
     }
 
-    private func payload(_ show: Show, plan: Bool) -> JSON {
-        var entry: JSON = ["ids": ["imdb": show.id]]
-        if plan { entry["to"] = "plantowatch" }
-        return [show.series ? "shows" : "movies": [entry]]
+    // Simkl Plan to Watch is part of watch history. Only write to dedicated private lists.
+    private func pages(_ path: String, key: String, token: WatchToken, media: String? = nil) async throws -> [JSON]
+    {
+        var page = 1
+        var total = 1
+        var rows = [JSON]()
+        repeat {
+            try Task.checkCancellation()
+            let answer = try await signed(
+                path, token: token,
+                query: [
+                    .init(name: "limit", value: "500"), .init(name: "page", value: String(page)),
+                ])
+            guard let body = answer.body as? JSON, let items = body[key] as? [JSON] else {
+                throw Problem("Can’t access private lists. Simkl two-way sync requires PRO or VIP.")
+            }
+            let pagination = body.obj("pagination")
+            guard Int(pagination.str("page")) == page, let n = Int(pagination.str("total_pages")),
+                n <= 20, n >= page || (page == 1 && n == 0 && items.isEmpty)
+            else { throw invalid }
+            if let media {
+                guard body.str("media_type") == media, body.str("privacy") == "private",
+                    body.str("type") == "regular", path == "/lists/" + body.str("id")
+                else { throw Problem("The Vale list changed. Turn Simkl two-way sync off and reconnect it.") }
+            }
+            total = n
+            rows += items
+            page += 1
+        } while page <= total
+        return rows
     }
 
-    func add(_ show: Show, token: WatchToken) async throws {
-        let answer = try await signed(
-            service == .trakt ? "/sync/watchlist" : "/sync/add-to-list", method: "POST", token: token,
-            json: payload(show, plan: service == .simkl))
-        // Both services list the titles they could not match.
-        let missing = (answer.body as? JSON)?.obj("not_found") ?? [:]
-        if missing.values.contains(where: { ($0 as? [Any])?.isEmpty == false }) {
-            throw Problem("\(service.name) doesn’t know “\(show.name)”.")
+    func prepareSimkl(_ token: WatchToken, validate: @MainActor () throws -> Void) async throws -> WatchTarget {
+        guard let user = token.accountID, token.scope?.split(separator: " ").contains("media:write") == true else {
+            throw Problem("Approve write access in Simkl to enable two-way sync.")
+        }
+        let index = try await pages("/lists/user/\(user)", key: "lists", token: token)
+        func destination(_ name: String, _ media: String) async throws -> Int {
+            let matches = index.filter { $0.str("name") == name && $0.str("media_type") == media }
+            let list: JSON
+            if let candidate = matches.first {
+                guard matches.count == 1, candidate.str("role") == "owner" else { throw invalid }
+                list = candidate
+            } else {
+                try await validate()
+                let result = try await signed(
+                    "/lists", method: "POST", token: token,
+                    json: ["name": name, "media_type": media, "privacy": "private"])
+                guard let created = result.body as? JSON else { throw invalid }
+                list = created
+            }
+            guard let id = Int(list.str("id")), id > 0, list.str("privacy") == "private",
+                list.str("media_type") == media, list.str("type") == "regular"
+            else { throw Problem("Check that \(name) is a private, regular Simkl list and try again.") }
+            return id
+        }
+        let movies = try await destination("Vale (Movies)", "movies")
+        let tv = try await destination("Vale (TV)", "tv")
+        guard movies != tv else { throw invalid }
+        return .simkl(movies: movies, tv: tv)
+    }
+
+    private func customItems(_ id: Int, media: String, token: WatchToken) async throws -> [Show] {
+        let rows = try await pages("/lists/\(id)", key: "items", token: token, media: media)
+        return try rows.compactMap { item in
+            guard !item.obj("ids").isEmpty else { throw invalid }
+            return Self.listed(item, type: media == "tv" ? "series" : "movie")
         }
     }
 
-    /// Simkl has no separate watchlist: removing a title takes it out of the library. Only call this
-    /// for titles that are in Plan to Watch.
-    func remove(_ show: Show, token: WatchToken) async throws {
-        _ = try await signed(
-            service == .trakt ? "/sync/watchlist/remove" : "/sync/history/remove", method: "POST", token: token,
-            json: payload(show, plan: false))
+    func change(_ show: Show, add: Bool, token: WatchToken) async throws {
+        let path: String
+        switch (service, token.target) {
+        case (.trakt, .trakt): path = "/sync/watchlist"
+        case (.simkl, .simkl(let movies, let tv)):
+            guard token.scope?.split(separator: " ").contains("media:write") == true else {
+                throw Problem("Simkl write access has expired. Enable two-way sync again.")
+            }
+            path = "/lists/\(show.series ? tv : movies)/items"
+        default: throw Problem("Two-way sync is off.")
+        }
+        let kind = show.series ? "shows" : "movies"
+        let answer = try await signed(
+            path + (add ? "" : "/remove"), method: "POST", token: token,
+            json: [kind: [["ids": ["imdb": show.id]]]])
+        guard let body = answer.body as? JSON else { throw invalid }
+        let action = add ? "added" : "deleted"
+        func count(_ key: String) -> Int? {
+            if service == .simkl { return body[key] as? Int }
+            return body.obj(key)[kind] as? Int
+        }
+        guard count(action) == 1 || (add && count("existing") == 1) else {
+            throw Problem("\(service.name) couldn’t update “\(show.name)”. Refresh the list and try again.")
+        }
     }
+}
+
+struct WatchRow: Identifiable {
+    let name: String
+    let items: [Show]
+    var id: String { name }
 }
 
 // MARK: Lists for the open profile
@@ -458,6 +635,7 @@ struct WatchClient {
     private let transport: WatchTransport
     private let ids: [WatchService: String]
     private let folder: URL?
+    private var sessions = [String: Int]()
     private var refreshing = [String: Task<WatchToken, Error>]()
     private var syncing: Task<String?, Never>?
     private var checked: Date?
@@ -485,13 +663,15 @@ struct WatchClient {
             owner.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "." || $0 == "-" })
         return folder?.appendingPathComponent(name + ".json")
     }
-    nonisolated static func slot(_ service: WatchService, _ owner: String) -> String { service.rawValue + "." + owner }
+    nonisolated static func slot(_ service: WatchService, _ owner: String) -> String {
+        service.rawValue + "." + owner
+    }
 
     func available(_ service: WatchService) -> Bool { !(ids[service] ?? "").isEmpty }
     var anyAvailable: Bool { WatchService.allCases.contains(where: available) }
     func list(_ service: WatchService) -> WatchList? { lists.first { $0.service == service } }
     func contains(_ show: Show) -> Bool { lists.contains { $0.contains(show.id) } }
-    var shows: [Show] { lists.flatMap(\.items).unique() }
+    var shows: [Show] { rows.flatMap(\.items).unique() }
     func client(_ service: WatchService) -> WatchClient {
         WatchClient(service: service, clientID: ids[service] ?? "", transport: transport)
     }
@@ -517,14 +697,19 @@ struct WatchClient {
                 try? JSONDecoder().decode([WatchList].self, from: $0)
             } ?? []
         lists = WatchService.allCases.compactMap { service in
-            guard available(service), vault.read(Self.slot(service, owner)) != nil else { return nil }
-            return cached.first { $0.service == service } ?? WatchList(service: service)
+            guard available(service), let token = vault.read(Self.slot(service, owner)) else { return nil }
+            var list = cached.first { $0.service == service } ?? WatchList(service: service)
+            if list.target != token.target { list.custom = nil }
+            list.target = token.target
+            if token.target == nil { list.custom = nil }
+            return list
         }
     }
 
     private func save() {
         guard let url = Self.file(owner, in: folder) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(lists).write(to: url, options: .atomic)
     }
 
@@ -544,45 +729,68 @@ struct WatchClient {
 
     // MARK: Tokens
 
+    private func invalidate(_ slot: String) {
+        sessions[slot, default: 0] += 1
+        refreshing.removeValue(forKey: slot)?.cancel()
+    }
+
     private func token(_ service: WatchService, owner: String, renew: Bool = false) async throws -> WatchToken {
         let slot = Self.slot(service, owner)
         guard let current = vault.read(slot) else { throw WatchSignedOut(service: service) }
-        if !renew && !current.stale { return current }
-        // Two renewals at once would spend Trakt's single-use refresh token twice.
         if let running = refreshing[slot] { return try await running.value }
+        if !renew && !current.stale { return current }
         let client = client(service)
-        let task = Task { try await client.refresh(current) }
-        refreshing[slot] = task
-        defer { refreshing[slot] = nil }
-        do {
-            let fresh = try await task.value
+        let version = sessions[slot]
+        // Commit once, inside the shared task. Check the vault too, since a deleted profile may be inactive.
+        let task = Task {
+            let fresh = try await client.refresh(current)
+            try Task.checkCancellation()
+            guard sessions[slot] == version, vault.read(slot) == current else { throw CancellationError() }
             vault.write(fresh, slot)
+            guard vault.read(slot) == fresh else { throw Problem("Couldn’t save the renewed sign-in.") }
             return fresh
-        } catch let error as WatchSignedOut {
-            drop(service, owner: owner)
-            throw error
         }
+        refreshing[slot] = task
+        defer { if sessions[slot] == version { refreshing[slot] = nil } }
+        return try await task.value
     }
 
-    /// Runs a request, renewing the token once if the service says it has stopped working.
     private func authorised<T>(
         _ service: WatchService, owner: String, _ work: (WatchToken) async throws -> T
     ) async throws -> T {
-        do {
-            return try await work(token(service, owner: owner))
-        } catch is WatchSignedOut {
-            let fresh = try await token(service, owner: owner, renew: true)
+        let slot = Self.slot(service, owner)
+        let version = sessions[slot]
+        func validate() throws {
+            try Task.checkCancellation()
+            guard owner == self.owner, allowed, sessions[slot] == version, vault.read(slot) != nil
+            else { throw CancellationError() }
+        }
+        var previous: WatchToken?
+        for attempt in 0...1 {
+            try validate()
             do {
-                return try await work(fresh)
+                let access = try await token(
+                    service, owner: owner, renew: attempt == 1 && previous == vault.read(slot))
+                try validate()
+                previous = access
+                let result = try await work(access)
+                try validate()
+                return result
             } catch let error as WatchSignedOut {
-                drop(service, owner: owner)
-                throw error
+                try validate()
+                if attempt == 1 || previous == nil {
+                    drop(service, owner: owner)
+                    throw error
+                }
             }
         }
+        throw WatchSignedOut(service: service)
     }
 
     private func drop(_ service: WatchService, owner: String) {
-        vault.write(nil, Self.slot(service, owner))
+        let slot = Self.slot(service, owner)
+        invalidate(slot)
+        vault.write(nil, slot)
         guard owner == self.owner else { return }
         lists.removeAll { $0.service == service }
         save()
@@ -590,22 +798,63 @@ struct WatchClient {
 
     // MARK: Connect
 
-    /// Stores a new sign-in and fetches the list. Returns the account name.
-    func connect(_ service: WatchService, token: WatchToken) async -> String {
+    /// Fetch a complete first snapshot before replacing any working account or showing success.
+    @discardableResult
+    func connect(_ service: WatchService, token: WatchToken, write: Bool = false) async throws -> String {
         let owner = self.owner
-        vault.write(token, Self.slot(service, owner))
-        let name = await client(service).username(token)
-        guard owner == self.owner, allowed else { return name }
-        lists.removeAll { $0.service == service }
-        lists.append(WatchList(service: service, user: name))
-        lists.sort { a, b in
-            WatchService.allCases.firstIndex(of: a.service)! < WatchService.allCases.firstIndex(of: b.service)!
+        let slot = Self.slot(service, owner)
+        let version = sessions[slot]
+        let client = client(service)
+        let previous = vault.read(slot)
+        func validate() throws {
+            try Task.checkCancellation()
+            guard allowed, owner == self.owner, sessions[slot] == version, available(service)
+            else { throw CancellationError() }
         }
+        try validate()
+        var credential = token
+        credential.target = nil
+        let name: String
+        if service == .simkl {
+            let account = try await client.simklAccount(token)
+            credential.accountID = account.id
+            name = account.name
+            if write {
+                try validate()
+                guard previous?.accountID == account.id else {
+                    throw Problem("Approve the same Simkl account you connected for reading.")
+                }
+                credential.target = try await client.prepareSimkl(credential, validate: validate)
+            }
+        } else {
+            name = await client.username(token)
+        }
+        try validate()
+        let fresh = try await client.update(WatchList(service: service, user: name), token: credential)
+        try validate()
+        invalidate(slot)
+        vault.write(credential, slot)
+        guard vault.read(slot) == credential else { throw Problem("Couldn’t save the sign-in. Try again.") }
+        lists.removeAll { $0.service == service }
+        lists.append(fresh)
+        lists.sort { $0.service == .trakt && $1.service == .simkl }
         save()
-        // A check already under way started before this list existed.
-        if let running = syncing { _ = await running.value }
-        _ = await sync(force: true)
         return name
+    }
+
+    /// Simkl requires a separate write grant, so only its sign-in flow can enable writes.
+    func setTwoWay(_ service: WatchService, enabled: Bool) throws {
+        let slot = Self.slot(service, owner)
+        guard allowed, var item = list(service), var token = vault.read(slot), !enabled || service == .trakt
+        else { throw Problem("Connect the account first.") }
+        guard refreshing[slot] == nil else { throw Problem("Please wait for sign-in to refresh and try again.") }
+        token.target = enabled ? .trakt : nil
+        invalidate(slot)
+        vault.write(token, slot)
+        guard vault.read(slot) == token else { throw Problem("Couldn’t save your sync preference.") }
+        item.target = token.target
+        item.custom = nil
+        replace(item, owner: owner)
     }
 
     func disconnect(_ service: WatchService) {
@@ -630,11 +879,16 @@ struct WatchClient {
             for list in lists {
                 do {
                     let client = client(list.service)
-                    var fresh = try await authorised(list.service, owner: owner) { try await client.update(list, token: $0) }
+                    var fresh = try await authorised(list.service, owner: owner) {
+                        try await client.update(list, token: $0)
+                    }
                     if fresh.user.isEmpty, let token = vault.read(Self.slot(list.service, owner)) {
                         fresh.user = await client.username(token)
                     }
+                    guard !Task.isCancelled, self.list(list.service) == list else { continue }
                     replace(fresh, owner: owner)
+                } catch is CancellationError {
+                    continue
                 } catch let error as WatchSignedOut {
                     problem = error.localizedDescription
                 } catch {
@@ -642,7 +896,7 @@ struct WatchClient {
                 }
             }
             // Clear this before anyone waiting on the result resumes.
-            if owner == self.owner {
+            if owner == self.owner && !Task.isCancelled {
                 syncing = nil
                 checked = Date()
             }
@@ -652,40 +906,47 @@ struct WatchClient {
         return await task.value
     }
 
-    /// Adds a title to every connected list. Titles without an IMDb ID stay in Vale only.
-    func add(_ show: Show) async -> String? {
-        guard show.id.hasPrefix("tt") else { return nil }
-        let owner = self.owner
-        var problem: String?
-        for list in lists where !list.contains(show.id) {
-            do {
-                let client = client(list.service)
-                try await authorised(list.service, owner: owner) { try await client.add(show, token: $0) }
-                guard owner == self.owner, var current = self.list(list.service), !current.contains(show.id) else {
-                    continue
-                }
-                current.items.insert(WatchList.entry(show), at: 0)
-                replace(current, owner: owner)
-            } catch {
-                problem = problem ?? "Couldn’t add to \(list.service.listName). " + error.localizedDescription
-            }
-        }
-        return problem
+    /// An imported, read-only title is still available to save locally.
+    func editableContains(_ show: Show) -> Bool {
+        lists.contains { list in list.editable.contains { $0.id == show.id } }
     }
 
-    /// Removes a title from the lists that hold it.
-    func remove(_ show: Show) async -> String? {
+    var rows: [WatchRow] {
+        lists.flatMap { list in
+            var result = [WatchRow(name: list.service.listName, items: list.items)]
+            if case .simkl = list.target, let custom = list.custom {
+                result.append(WatchRow(name: "Simkl • Vale", items: custom))
+            }
+            return result
+        }
+    }
+
+    func add(_ show: Show) async -> String? { await change(show, add: true) }
+    func remove(_ show: Show) async -> String? { await change(show, add: false) }
+
+    private func change(_ show: Show, add: Bool) async -> String? {
+        guard allowed, show.id.hasPrefix("tt") else { return nil }
         let owner = self.owner
         var problem: String?
-        for list in lists where list.contains(show.id) {
+        for list in lists where list.target != nil && list.editable.contains(where: { $0.id == show.id }) != add {
             do {
                 let client = client(list.service)
-                try await authorised(list.service, owner: owner) { try await client.remove(show, token: $0) }
-                guard owner == self.owner, var current = self.list(list.service) else { continue }
-                current.items.removeAll { $0.id == show.id }
+                try await authorised(list.service, owner: owner) { token in
+                    guard token.target == list.target else { throw CancellationError() }
+                    try await client.change(show, add: add, token: token)
+                }
+                guard owner == self.owner, var current = self.list(list.service), current.target == list.target
+                else {
+                    continue
+                }
+                var items = current.editable.filter { $0.id != show.id }
+                if add { items.insert(WatchList.entry(show), at: 0) }
+                if list.service == .trakt { current.items = items } else { current.custom = items }
                 replace(current, owner: owner)
+            } catch is CancellationError {
+                continue
             } catch {
-                problem = problem ?? "Couldn’t remove from \(list.service.listName). " + error.localizedDescription
+                problem = problem ?? error.localizedDescription
             }
         }
         return problem
@@ -705,13 +966,14 @@ struct WatchClient {
     @Published private(set) var stage = Stage.starting
     private var task: Task<Void, Never>?
 
-    func start(_ service: WatchService, with watch: Watchlists) {
+    func start(_ service: WatchService, with watch: Watchlists, write: Bool = false) {
         task?.cancel()
         stage = .starting
         let client = watch.client(service)
+        let owner = watch.owner
         task = Task {
             do {
-                var code = try await client.start()
+                var code = try await client.start(write: write)
                 stage = .waiting(code)
                 var wait = code.interval
                 var renewals = 0
@@ -722,7 +984,7 @@ struct WatchClient {
                     if Date() >= code.expires {
                         renewals += 1
                         guard renewals <= 2 else { throw Problem("The code has expired. Try again.") }
-                        code = try await client.start()
+                        code = try await client.start(write: write)
                         wait = code.interval
                         stage = .waiting(code)
                         continue
@@ -741,13 +1003,17 @@ struct WatchClient {
                     case .pending: continue
                     case .slower: wait += 5
                     case .done(let token):
-                        let name = await watch.connect(service, token: token)
+                        try Task.checkCancellation()
+                        guard owner == watch.owner, watch.allowed else { throw CancellationError() }
+                        let name = try await watch.connect(service, token: token, write: write)
                         stage = .done(name)
                         return
                     }
                 }
             } catch {
-                if !Task.isCancelled && !(error is CancellationError) { stage = .failed(error.localizedDescription) }
+                if !Task.isCancelled && !(error is CancellationError) {
+                    stage = .failed(error.localizedDescription)
+                }
             }
         }
     }
@@ -759,14 +1025,7 @@ struct WatchClient {
 }
 
 enum WatchQR {
-    /// A sharp QR code for a phone to scan from across the room.
     static func image(_ text: String, scale: CGFloat = 14) -> CGImage? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(text.utf8)
-        filter.correctionLevel = "M"
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) else {
-            return nil
-        }
-        return CIContext().createCGImage(output, from: output.extent)
+        QRImage.make(text, scale: scale)
     }
 }

@@ -1,13 +1,15 @@
 import SwiftUI
 
 private let backdrop = LinearGradient(
-    colors: [Color(red: 0.12, green: 0.09, blue: 0.2), .black, .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+    colors: [Color(red: 0.12, green: 0.09, blue: 0.2), .black, .black], startPoint: .topLeading,
+    endPoint: .bottomTrailing)
 
 /// Settings → Add-ons → Import from Stremio: scan a code, approve Vale, pick the add-ons.
 struct TVStremioImport: View {
     @EnvironmentObject var app: TVLibrary
     @Environment(\.dismiss) private var dismiss
     @StateObject private var importer = StremioImport()
+    @State private var importingFor: String?
 
     // link.stremio.com/ABCD reads better than the full address.
     private func short(_ address: String) -> String {
@@ -26,7 +28,18 @@ struct TVStremioImport: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(backdrop.ignoresSafeArea())
-        .onAppear { importer.start(installed: app.profile.addons) }
+        .onAppear {
+            guard !app.kids else {
+                dismiss()
+                return
+            }
+            importingFor = app.member.id
+            importer.start(installed: app.profile.addons)
+        }
+        .onChange(of: app.member.id) { _, _ in
+            importer.stop()
+            dismiss()
+        }
         .onDisappear { importer.stop() }
         .onExitCommand { dismiss() }
         // The simulator sends its BACK button as Escape.
@@ -111,7 +124,7 @@ struct TVStremioImport: View {
             Text(
                 importer.found.isEmpty
                     ? "Your Stremio account has no add-ons that Vale can use."
-                    : "Choose the add-ons to add to Vale. Only import add-ons you trust: their links can contain private keys, such as a debrid token."
+                    : "Only \(app.member.name) can use these imports. Choose trusted add-ons because their links may include private keys."
             )
             .font(.system(size: 30)).foregroundStyle(Color(white: 0.8))
             .fixedSize(horizontal: false, vertical: true)
@@ -123,12 +136,17 @@ struct TVStremioImport: View {
                             importer.toggle(item.id)
                         } label: {
                             HStack(spacing: 24) {
-                                Image(systemName: item.status == .installed
-                                      ? "checkmark.circle" : picked ? "checkmark.circle.fill" : "circle")
+                                Image(
+                                    systemName: item.status == .installed
+                                        ? "checkmark.circle" : picked ? "checkmark.circle.fill" : "circle")
                                 Text(item.addon.name)
                                 Spacer(minLength: 30)
-                                Text(item.note.isEmpty ? [item.host, item.kinds].filter { !$0.isEmpty }.joined(separator: "  ·  ") : item.note)
-                                    .font(.system(size: 26)).opacity(0.7)
+                                Text(
+                                    item.note.isEmpty
+                                        ? [item.host, item.kinds].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+                                        : item.note
+                                )
+                                .font(.system(size: 26)).opacity(0.7)
                             }
                         }
                         .buttonStyle(TVRowStyle(selected: picked))
@@ -142,8 +160,11 @@ struct TVStremioImport: View {
                 let count = importer.chosen.count
                 if importer.importable {
                     Button(count == 1 ? "Import 1 Add-on" : "Import \(count) Add-ons") {
-                        let added = importer.finish().filter { item in !app.profile.addons.contains { $0.id == item.id } }
-                        app.profile.addons.append(contentsOf: added)
+                        guard importingFor == app.member.id, !app.kids else {
+                            dismiss()
+                            return
+                        }
+                        app.profile.importStremio(importer.finish())
                         Task { await app.update() }
                     }
                     .buttonStyle(TVPill(primary: true))

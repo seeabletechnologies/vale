@@ -247,20 +247,20 @@ struct Upcoming: View {
 struct MyList: View {
     @EnvironmentObject var app: Store
     var body: some View {
-        let lists = app.watch.lists.filter { !$0.items.isEmpty }
+        let lists = app.watch.rows.filter { !$0.items.isEmpty }
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 // Name each list once a Trakt or Simkl list sits alongside the one kept in Vale.
                 if !app.prefs.saved.isEmpty && !lists.isEmpty { Text("Saved in Vale").font(.title3.bold()) }
                 GridPosters(shows: app.prefs.saved)
                 ForEach(lists) { list in
-                    Text(list.service.listName).font(.title3.bold()).padding(.top, 10)
+                    Text(list.name).font(.title3.bold()).padding(.top, 10)
                     GridPosters(shows: list.items)
                 }
             }.padding()
         }
         .navigationTitle("My List")
-        .refreshable { _ = await app.watch.sync(force: true) }
+        .refreshable { if let problem = await app.watch.sync(force: true) { app.message = problem } }
         .task { app.syncWatchlists() }
         .overlay {
             if app.prefs.saved.isEmpty && lists.isEmpty {

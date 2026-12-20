@@ -54,7 +54,7 @@ struct TVMember: Codable, Equatable, Identifiable {
     }
 }
 
-// Add-ons and playback sources belong to the Apple TV. Everything else in TVProfile belongs to one person.
+// Manually installed household sources are shared. Stremio imports stay with the importing member.
 struct TVShared: Codable, Equatable {
     var addons = Addon.defaults
     var torrentMode: TVTorrentMode?
@@ -64,13 +64,23 @@ struct TVShared: Codable, Equatable {
 }
 
 extension TVProfile {
+    mutating func importStremio(_ selected: [Addon]) {
+        guard kids != true else { return }
+        for var addon in selected where !addons.contains(where: { $0.id == addon.id }) {
+            addon.profileOnly = true
+            addons.append(addon)
+        }
+    }
+
     var shared: TVShared {
         get {
             TVShared(
-                addons: addons, torrentMode: torrentMode, server: server, buffer: buffer, quality: quality)
+                addons: addons.filter { $0.profileOnly != true }, torrentMode: torrentMode, server: server, buffer: buffer, quality: quality)
         }
         set {
-            addons = newValue.addons
+            let personal = addons.filter { $0.profileOnly == true }
+            let privateIDs = Set(personal.map(\.id))
+            addons = newValue.addons.filter { $0.profileOnly != true && !privateIDs.contains($0.id) } + personal
             torrentMode = newValue.torrentMode
             server = newValue.server
             buffer = newValue.buffer
@@ -176,7 +186,7 @@ struct TVVault {
         var copy = profile
         if id != TVRoster.mainID {
             copy.shared = TVShared()
-            copy.addons = []
+            copy.addons = profile.addons.filter { $0.profileOnly == true }
         }
         guard let data = try? copy.packed(), let list = try? JSONEncoder().encode(roster) else { return false }
         let others = roster.members.filter { $0.id != id }.reduce(0) {

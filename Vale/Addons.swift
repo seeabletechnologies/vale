@@ -11,6 +11,8 @@ struct Addon: Codable, Hashable, Identifiable {
     var resources: [String]
     var catalogs: [Catalog] = []
     var enabled = true
+    // Imported manifests may embed credentials. Only explicitly shared sources go into the TV roster.
+    var profileOnly: Bool?
     var id: String { manifest.digest }
     static let defaults = [
         Addon(

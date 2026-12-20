@@ -33,7 +33,8 @@ Up to five people can have their own profile, in the style of Netflix on Apple T
 
 | Separate for each profile | Shared by the Apple TV |
 | --- | --- |
-| My List, Continue Watching and history | Add-ons |
+| My List, Continue Watching and history | Manually installed household add-ons |
+| Imported Stremio add-ons, Trakt and Simkl accounts and sync preferences | |
 | Recent searches | Maximum quality and buffer |
 | Audio language, subtitles, episode skips and autoplay | Torrent playback and TorrServer |
 
@@ -42,6 +43,12 @@ Updating from 1.3 keeps everything. The existing list, history and settings beco
 **Profile Lock** asks for a 4-digit PIN before a profile opens or can be edited. Five wrong tries pause entry for 30 seconds. With a lock on the main profile, Require PIN to add profiles is also available, and the main PIN can remove a lock from any other profile through Forgot PIN?. If the main profile has no PIN, the only way past another profile’s forgotten PIN is to delete that profile. Vale has no account, so a forgotten main PIN can only be cleared by deleting and reinstalling the app, which removes every profile. The PIN keeps family members out of each other’s profiles. It does not encrypt anything.
 
 **Kids** profiles show titles that the catalogue tags as family viewing, and hide thrillers, horror, crime, romance and similar genres. Search looks up each result and hides any it cannot confirm. Settings, add-ons and Open Magnet are hidden, and a Kids profile never asks to join a torrent swarm. The catalogue has no age ratings, so this is a genre filter and not a parental control: check what younger children watch. Lock the other profiles so that a child cannot switch to them. Kids can only be chosen when a profile is created.
+
+## Imports and watchlists
+
+From **Settings → General → Add-ons → Import from Stremio**, scan the code and select add-ons to import. Their links may include credentials. Imports stay in the current profile. Manual installs by URL are shared across the household.
+
+**Settings → General → Trakt & Simkl** connects watchlists to the current adult profile. Imports start read-only. Enable two-way sync for each account separately to send future My List changes to Trakt Watchlist or to private Simkl lists **Vale (Movies)** and **Vale (TV)**. Simkl requires PRO or VIP for these lists. Plan to Watch stays read-only. Turning sync off leaves remote lists intact.
 
 ## Settings
 
