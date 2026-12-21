@@ -325,7 +325,7 @@ struct Library: View {
                     NavigationLink {
                         WatchAccounts()
                     } label: {
-                        Label("Trakt & Simkl", systemImage: "checklist")
+                        Label(app.watch.accountsTitle, systemImage: "checklist")
                     }
                 }
             }

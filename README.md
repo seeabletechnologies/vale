@@ -50,6 +50,16 @@ No. You can start with local files or add a source. Some providers have their ow
 **Can I share an Apple TV with my family?**
 Yes. Create a profile for each viewer. Each one has its own list and history.
 
+## Release notes
+
+### [Vale 1.6 and Vale TV 1.9](https://vale.seeabletechnologies.co.uk/#release-notes) · 21 December 2026
+
+- **Import Stremio add-ons.** Choose which add-ons to bring over. On Apple TV, imported add-ons stay with the profile that imported them.
+- **See your Simkl Plan to Watch list** on Home and in My List. Imports are read-only. Simkl PRO and VIP members can turn on two-way sync for future My List changes through private **Vale (Movies)** and **Vale (TV)** lists. Vale leaves watch history and Plan to Watch untouched.
+- **Open titles on iPhone and iPad** from My List, Downloads and New & Hot. This fixes taps that previously did nothing.
+
+Trakt is still in development. The public downloads omit Trakt sign-in.
+
 ## Install
 
 Test builds for each device are on the [website](https://vale.seeabletechnologies.co.uk/#download). They need iOS, iPadOS or tvOS 26 or later.
@@ -66,8 +76,8 @@ You need Xcode 26 or later. Swift Package Manager fetches the dependencies the f
 
 | Project | Device | Version | Guide |
 | --- | --- | --- | --- |
-| `Vale.xcodeproj` | iPhone and iPad | 1.5.1 (build 7) | [IPHONE.md](IPHONE.md) |
-| `ValeTV.xcodeproj` | Apple TV | 1.8.1 (build 11) | [APPLE-TV.md](APPLE-TV.md) |
+| `Vale.xcodeproj` | iPhone and iPad | 1.6 (build 8) | [IPHONE.md](IPHONE.md) |
+| `ValeTV.xcodeproj` | Apple TV | 1.9 (build 12) | [APPLE-TV.md](APPLE-TV.md) |
 
 1. Open the project, choose the **Vale** or **ValeTV** scheme and a simulator, and press Command-R.
 2. To run on your own device, set your team and a unique bundle identifier in Signing & Capabilities.

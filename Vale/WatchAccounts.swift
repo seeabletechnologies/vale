@@ -22,7 +22,7 @@ struct WatchAccounts: View {
                 }
             }
         }
-        .navigationTitle("Trakt & Simkl")
+        .navigationTitle(app.watch.accountsTitle)
         .refreshable { if let problem = await app.watch.sync(force: true) { app.message = problem } }
     }
 }

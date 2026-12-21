@@ -1,11 +1,11 @@
-# Vale TV 1.8.1 for Apple TV
+# Vale TV 1.9 for Apple TV
 
-Build 11 targets tvOS 26 and later. The app includes a native tvOS interface, an embedded BitTorrent engine and an optional connection to TorrServer. The separate iPhone project continues to use its existing engine.
+Build 12 targets tvOS 26 and later. The app includes a native tvOS interface, an embedded BitTorrent engine and an optional connection to TorrServer. The separate iPhone project continues to use its existing engine.
 
 ## Open the app
 
 1. Extract the entire Vale folder and open **ValeTV.xcodeproj** in Xcode. The Apple TV libraries are under **TVEngine**. Swift Package Manager resolves [VLCKit 3.6.0](https://github.com/tylerjonesio/vlckit-spm) for additional media formats.
-2. Choose the **ValeTV** scheme and an Apple TV 4K simulator. This build was tested with the third-generation Apple TV 4K simulator on tvOS 26.5. Install the runtime in Xcode → Settings → Components if needed.
+2. Choose the **ValeTV** scheme and an Apple TV 4K simulator. Install the runtime in Xcode → Settings → Components if needed.
 3. Open **TV/TVCanvas.swift** and choose Editor → Canvas. Home, Episodes, Settings and Seasons render with local sample data. Seasons opens at Season 15 to demonstrate long lists. Select Refresh Canvas after a run if the preview is paused.
 4. Press Command-R for the full app. In Simulator use the arrow keys to move, Return to select and Escape to go back.
 5. To install on hardware, pair the TV with Xcode, set a team in Signing & Capabilities, select the TV and run. Use your own bundle identifier if needed. The separate arm64 device IPA requires signing and provisioning for tvOS, including signing the embedded TVVLCKit framework and the ValeShelf extension. See Top Shelf for the App Group that both need.
@@ -48,7 +48,7 @@ Updating from 1.3 keeps everything. The existing list, history and settings beco
 
 From **Settings → General → Add-ons → Import from Stremio**, scan the code and select add-ons to import. Their links may include credentials. Imports stay in the current profile. Manual installs by URL are shared across the household.
 
-**Settings → General → Trakt & Simkl** connects watchlists to the current adult profile. Imports start read-only. Enable two-way sync for each account separately to send future My List changes to Trakt Watchlist or to private Simkl lists **Vale (Movies)** and **Vale (TV)**. Simkl requires PRO or VIP for these lists. Plan to Watch stays read-only. Turning sync off leaves remote lists intact.
+**Settings → General → Simkl** connects watchlists to the current adult profile. Imports start read-only. Enable two-way sync to send future My List changes to the private Simkl lists **Vale (Movies)** and **Vale (TV)**. Simkl requires PRO or VIP for these lists. Plan to Watch stays read-only. Turning sync off leaves remote lists intact. Trakt is still in development and is hidden in public builds.
 
 ## Settings
 

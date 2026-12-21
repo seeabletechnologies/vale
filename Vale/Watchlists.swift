@@ -669,6 +669,7 @@ struct WatchRow: Identifiable {
 
     func available(_ service: WatchService) -> Bool { !(ids[service] ?? "").isEmpty }
     var anyAvailable: Bool { WatchService.allCases.contains(where: available) }
+    var accountsTitle: String { WatchService.allCases.filter(available).map(\.name).joined(separator: " & ") }
     func list(_ service: WatchService) -> WatchList? { lists.first { $0.service == service } }
     func contains(_ show: Show) -> Bool { lists.contains { $0.contains(show.id) } }
     var shows: [Show] { rows.flatMap(\.items).unique() }

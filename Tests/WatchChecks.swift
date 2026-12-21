@@ -382,6 +382,10 @@ private func simklActivity(all: String, plan: String = "a", watching: String = "
         (200, ["user": ["name": "jo"], "account": ["id": 55]], [:])
     }
     activity = simklActivity(all: "T9")
+    check(simklWatch.accountsTitle == "Simkl", "Simkl-only builds omit Trakt from account titles")
+    check(watch.accountsTitle == "Trakt", "Trakt-only builds omit Simkl from account titles")
+    let both = Watchlists(owner: "both", vault: vault, transport: server, ids: [.trakt: "test", .simkl: "test"], folder: nil)
+    check(both.accountsTitle == "Trakt & Simkl", "account titles include both configured services")
     try await simklWatch.connect(.simkl, token: token)
     check(simklWatch.list(.simkl)?.items.count == 3, "Simkl list loads")
     let kept = Show(id: "tt0000011", name: "Kept")

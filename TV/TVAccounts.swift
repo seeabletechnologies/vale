@@ -20,7 +20,7 @@ struct TVAccounts: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Trakt & Simkl").font(.system(size: 72, weight: .bold)).frame(height: 102).padding(.bottom, 30)
+            Text(app.watch.accountsTitle).font(.system(size: 72, weight: .bold)).frame(height: 102).padding(.bottom, 30)
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
                     ForEach(WatchService.allCases.filter(app.watch.available)) { service in

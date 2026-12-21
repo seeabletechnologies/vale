@@ -1,4 +1,4 @@
-# Vale 1.5.1 for iPhone (build 7)
+# Vale 1.6 for iPhone and iPad (build 8)
 
 For Apple TV, open **ValeTV.xcodeproj** and follow [the Apple TV setup guide](APPLE-TV.md).
 
@@ -26,7 +26,7 @@ Home, Discover, Series, Subtitles, Add-ons, Downloads and Player previews are de
 - Tap **My List** at the top of Home to open all your saved titles. Use the plus or checkmark on a title to add or remove it. Your saved row appears below the featured card when no filter is selected.
 - Watch Now offers two Blender Foundation examples for testing streaming. Once a title is partially watched, that row becomes Continue Watching. Each tile shows the title below its artwork. Series include the season, episode number and episode name when available. Films show the minutes remaining. Long-press an item to restart it or remove its history.
 - **Library → Add-ons → Import from Stremio** copies the add-ons you select. Vale uses the sign-in key once. Add-on links can contain private credentials.
-- **Library → Trakt & Simkl** displays your watchlists on Home and in My List. Imports start read-only. Enable two-way sync for each account separately to send future My List changes to Trakt Watchlist or to private Simkl lists **Vale (Movies)** and **Vale (TV)**. Simkl requires PRO or VIP for these lists. Plan to Watch stays read-only. Turning sync off leaves remote lists intact.
+- **Library → Simkl** displays your watchlists on Home and in My List. Imports start read-only. Enable two-way sync to send future My List changes to the private Simkl lists **Vale (Movies)** and **Vale (TV)**. Simkl requires PRO or VIP for these lists. Plan to Watch stays read-only. Turning sync off leaves remote lists intact. Trakt is still in development and is hidden in public builds.
 - Library → Add-ons → Install from URL accepts HTTPS manifest.json and stremio:// links. Cinemeta provides catalogue metadata. OpenSubtitles provides subtitle results where available. Install your own trusted stream provider to play other catalogue titles. The app does not provide a paid service account, DRM keys or a Stremio account login. A configured add-on can supply debrid links directly.
 - Library → My media accepts local files, HTTPS media URLs and BitTorrent v1 magnet links. Peer-to-peer is off initially. Library → Playback enables the embedded TorrServer engine. Peers see your IP and transfers may include uploads. Only use media you are authorised to access and share.
 - Choose Sources to inspect available streams and override Automatic. Automatic ranks available quality labels and type preferences. Look at the release notes in the source row before downloading a large file. Quality preferences are not hard data caps.

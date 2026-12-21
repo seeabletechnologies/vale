@@ -244,7 +244,7 @@ struct TVSettings: View {
                     TVAccounts().environmentObject(app)
                 } label: {
                     HStack {
-                        Text("Trakt & Simkl")
+                        Text(app.watch.accountsTitle)
                         Spacer()
                         Text(app.watch.lists.map(\.service.name).joined(separator: ", ").or("Not connected"))
                         Image(systemName: "chevron.right")
