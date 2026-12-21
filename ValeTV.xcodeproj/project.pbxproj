@@ -58,6 +58,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Watchlists.Debug.xcconfig; sourceTree = "<group>"; };
 		08D6149F988CBF1827D5C64D /* EpisodeTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeTiming.swift; sourceTree = "<group>"; };
 		17C13CEA9E2B516C15AABCE0 /* Stills.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Stills.png; sourceTree = "<group>"; };
 		58A85653C31544821FDCE4C3 /* Addons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Addons.swift; sourceTree = "<group>"; };
@@ -115,6 +116,7 @@
 		AB90249F30D1D8780099D8CF = {
 			isa = PBXGroup;
 			children = (
+				C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */,
 				D18AAC96B905B4B3C839891B /* Shared with iPhone */,
 				AB9024AA30D1D8780099D8CF /* TV */,
 				5E1F00000000000000000010 /* TopShelf */,
@@ -445,6 +447,7 @@
 		};
 		AB9024B430D1D87A0099D8CF /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Brand;
 				CODE_SIGN_ENTITLEMENTS = TopShelf/Group.entitlements;

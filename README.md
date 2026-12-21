@@ -72,7 +72,7 @@ You need Xcode 26 or later. Swift Package Manager fetches the dependencies the f
 1. Open the project, choose the **Vale** or **ValeTV** scheme and a simulator, and press Command-R.
 2. To run on your own device, set your team and a unique bundle identifier in Signing & Capabilities.
 3. Run `./Tests/check.sh` for the standalone checks. They make no network requests.
-4. To enable Trakt and Simkl on both targets, supply their public client IDs as user-defined Xcode build settings or with an external `.xcconfig` file. Each integration stays hidden when its ID is blank. Keep client secrets and user tokens out of the build.
+4. For local Debug builds, create `Watchlists.local.xcconfig` beside the two projects. Add a line for each service in the form `SETTING = public-client-id` using the setting names below. Both apps read this Git-ignored file. For Release builds, supply production IDs through Xcode build settings or a separate `-xcconfig` file. Each integration stays hidden when its ID is blank. Keep client secrets and user tokens out of the build.
 
 | Build setting | How to register |
 | --- | --- |

@@ -16,3 +16,6 @@ DerivedData/
 *.mobileprovision
 *.p12
 *.cer
+
+# Local developer app IDs for iOS and tvOS
+/Watchlists.local.xcconfig

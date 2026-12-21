@@ -1,0 +1,2 @@
+// Optional public client IDs for development builds of both apps.
+#include? "Watchlists.local.xcconfig"

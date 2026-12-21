@@ -12,6 +12,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Watchlists.Debug.xcconfig; sourceTree = "<group>"; };
 		AEBB98A830D1D8780099D8CF /* Vale.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vale.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -39,6 +40,7 @@
 		AEBB989F30D1D8780099D8CF = {
 			isa = PBXGroup;
 			children = (
+				C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */,
 				AEBB98AA30D1D8780099D8CF /* Vale */,
 				AEBB98A930D1D8780099D8CF /* Products */,
 			);
@@ -259,6 +261,7 @@
 		};
 		AEBB98B430D1D87A0099D8CF /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C761AE74DAF941D2870DE036 /* Watchlists.Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
