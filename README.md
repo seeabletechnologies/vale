@@ -89,7 +89,7 @@ You need Xcode 26 or later. Swift Package Manager fetches the dependencies the f
 | `VALE_TRAKT_CLIENT_ID` | [Trakt developer apps](https://developer.trakt.tv/apps) with device sign-in. Use `https://vale.seeabletechnologies.co.uk/` as the redirect URI for Vale. Request production access before distributing to the public. |
 | `VALE_SIMKL_CLIENT_ID` | [Simkl developer settings](https://simkl.com/settings/developer/) with OAuth V2 and the Mobile, desktop & browser apps type. |
 
-Stremio uses a one-time device link and needs no developer key. The tests use simulated accounts. Before release, verify a real device-code sign-in and first refresh on both platforms. Test opt-in edits with a dedicated test account.
+Stremio uses a one-time device link and needs no developer key.
 
 The Apple TV streaming library is included prebuilt in `TVEngine`. To rebuild it from the upstream libtorrent and Boost sources, run `python3 TVEngine/build.py`.
 
